@@ -1,3 +1,28 @@
 # Cipher
 
-Break ciphers in the order history broke them, from the Spartan scytale to Enigma.
+Break the ciphers of history in the order history broke them. Each chapter tells a true story, hands you that era's tool, and gives you the message to read: first the historical case, then endless fresh intercepts.
+
+Live at https://updownupdown.github.io/cipher/
+
+1. **The Spartan scytale** (c. 405 BC): find the rod.
+2. **Caesar's shift** (c. 50 BC): turn the cipher wheel, or try all 25.
+3. **Al-Kindi counts letters** (c. 850): frequency analysis of a simple substitution.
+4. **The Babington plot** (1586): Mary's nomenclator, with code words and nulls.
+5. **Kasiski breaks the Vigenère** (1863): find the key length from repeats, then each column's shift.
+6. **Playfair falls** (1914): rebuild a smudged 5 × 5 square.
+7. **The Zimmermann telegram** (1917): rebuild a one-part codebook from context and alphabetical order.
+8. **ADFGVX** (1918): restore the column transposition under a captured checkerboard.
+9. **Enigma** (1940): set the rotors against a crib, then run the bombe.
+10. **Venona** (1946): drag cribs across two messages that reused one pad.
+
+Plus a daily intercept, three grades of practice per chapter, and a record of your solves. Plaintexts are public-domain passages or invented dispatches, each labelled. Everything is stored on the device; export and import are on the Record page.
+
+Installable and works offline. Plain ES modules, no build step and no dependencies. After adding or renaming files, run `python3 scripts/sw-files.py` to refresh the offline file list.
+
+## Local preview
+
+```
+python3 -m http.server 8080
+```
+
+Fonts: Outfit and IBM Plex Mono, under the SIL Open Font License (see `fonts/`).

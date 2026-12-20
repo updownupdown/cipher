@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cipher</title>
+<meta name="description" content="Break the ciphers of history in the order history broke them: the Spartan scytale, Caesar, al-Kindi, Mary Queen of Scots, Vigenère, Playfair, the Zimmermann telegram, ADFGVX, Enigma and Venona.">
+<meta name="theme-color" content="#F4F2ED">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Cipher">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
+<link rel="icon" type="image/png" sizes="64x64" href="./icons/favicon-64.png">
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+<link rel="preload" href="./fonts/outfit-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="./fonts/plexmono-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="./app/styles.css">
+</head>
+<body>
+<div id="app">
+  <main id="main" tabindex="-1"><p class="loading">Opening the chamber…</p></main>
+  <nav class="tabbar" id="tabbar" aria-label="Sections"></nav>
+</div>
+<div id="bench-root" class="bench" hidden></div>
+<div id="sheet-root"></div>
+<noscript><p class="loading">Cipher needs JavaScript to run its machines.</p></noscript>
+<script type="module" src="./app/main.js"></script>
+</body>
+</html>
