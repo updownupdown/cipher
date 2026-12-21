@@ -101,19 +101,23 @@ export function bars(items, { height = 64, ref = null, labels = true, onPick } =
   return el;
 }
 
-/** An A–Z keyboard. opts.state(l) → { tone, sub } for each key. */
-export function keyboard(onKey, { state = () => ({}), extra = [], cols = 9 } = {}) {
-  const el = h('div.keys', { style: { gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` } });
+/** A QWERTY keyboard. opts.state(l) → { tone, sub, aria } for each key; extra keys go on the last row. */
+export function keyboard(onKey, { state = () => ({}), extra = [] } = {}) {
+  const el = h('div.keys');
   const btns = {};
-  for (const l of A) {
-    const b = h('button.key', { type: 'button', onclick: () => { haptic(); onKey(l); } }, h('span.key-l', l), h('span.key-sub'));
-    btns[l] = b;
-    el.append(b);
-  }
-  for (const x of extra) {
-    const b = h('button.key.wide', { type: 'button', onclick: () => { haptic(); x.onclick(); }, 'aria-label': x.label, style: { gridColumn: `span ${x.span || 2}` } }, x.icon ? icon(x.icon) : null, h('span.key-l', x.text || ''));
-    el.append(b);
-  }
+  const rows = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
+  rows.forEach((r, ri) => {
+    const row = h('div.key-row', { class: ri === 1 ? 'mid' : '' });
+    for (const l of r) {
+      const b = h('button.key', { type: 'button', onclick: () => { haptic(); onKey(l); } }, h('span.key-l', l), h('span.key-sub'));
+      btns[l] = b;
+      row.append(b);
+    }
+    if (ri === 2) for (const x of extra) {
+      row.append(h('button.key.wide', { type: 'button', onclick: () => { haptic(); x.onclick(); }, 'aria-label': x.label, style: { flexGrow: x.span || 1.5 } }, x.icon ? icon(x.icon) : null, x.text ? h('span.key-w', x.text) : null));
+    }
+    el.append(row);
+  });
   const refresh = () => {
     for (const l of A) {
       const s = state(l) || {};

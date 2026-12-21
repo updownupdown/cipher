@@ -4,6 +4,8 @@ import { CHAPTERS, byId, GRADES, EPILOGUE } from './chapters.js';
 import { store } from './store.js';
 import { icon, sheet, toast, coach, sparks, haptic } from './kit.js';
 import { sourceLine } from './corpus.js';
+import { EMBLEM } from './art.js';
+const emblem = (id, cls = 'emblem') => h(`span.${cls}`, { html: EMBLEM[id] || '' });
 
 const main = document.getElementById('main');
 const tabbar = document.getElementById('tabbar');
@@ -16,7 +18,7 @@ async function loadBench(name) {
 }
 
 // ---------- Progress ----------
-const isUnlocked = (ch) => ch.n === 1 || store.isBroken(CHAPTERS[ch.n - 2].id);
+const isUnlocked = (ch) => ch.n === 1 || store.pref('openAll', false) || store.isBroken(CHAPTERS[ch.n - 2].id);
 const current = () => CHAPTERS.find((c) => !store.isBroken(c.id)) || null;
 const brokenCount = () => CHAPTERS.filter((c) => store.isBroken(c.id)).length;
 function gradesSolved(id) {
@@ -98,6 +100,13 @@ tabbar.append(
   h('a.tab', { href: '#/record', dataset: { tab: 'record' } }, icon('record'), h('span', 'Record')),
 );
 
+function gradeStat(id, gr) {
+  const runs = store.log().filter((e) => e.ch === id && e.kind === 'practice' && e.tier === gr);
+  if (!runs.length) return null;
+  const clean = runs.filter((e) => !e.hints).map((e) => e.ms);
+  return h('span.grade-stat', `${runs.length} solved${clean.length ? ` · best ${fmtTime(Math.min(...clean))}` : ''}`);
+}
+
 // ---------- Chamber (home) ----------
 function dailyCard() {
   const plan = dailyPlan();
@@ -112,21 +121,22 @@ function dailyCard() {
       done ? h('span.ic-done', icon('check'), fmtTime(done.ms)) : h('span.btn.light.sm', 'Break it')));
 }
 function dailyPreview(plan) {
-  try {
-    const mod = benches[byId[plan.ch].bench];
-    if (!mod) { loadBench(byId[plan.ch].bench).then(() => { const el = document.querySelector('.ic-text'); if (el) { el.firstChild.textContent = dailyPreview(plan); } }); return '···· ···· ····'; }
-    const pz = mod.make(seeded(plan.seed), plan.grade, { used: [] });
-    return previewOf(pz).slice(0, 34);
-  } catch (e) { return '···· ···· ····'; }
+  const mod = benches[byId[plan.ch].bench];
+  if (!mod) {
+    loadBench(byId[plan.ch].bench).then(() => { if (['', '#/', '#/daily'].includes(location.hash)) render(); });
+    return '···· ···· ····';
+  }
+  try { return previewOf(mod.make(seeded(plan.seed), plan.grade, { used: [] }), mod); } catch (e) { return '···· ···· ····'; }
 }
-function previewOf(pz) {
-  if (pz.cipherDisplay) return pz.cipherDisplay;
-  if (pz.cipher && typeof pz.cipher === 'string') return groups(pz.cipher, 5);
-  if (pz.cols) return groups(pz.cols.join(''), 5);
-  if (pz.c1) return pz.c1.slice(0, 30).map((n) => String(n).padStart(2, '0')).join(' ');
-  if (pz.msg) return pz.msg.slice(0, 6).map((w) => pz.book[w]).join(' ');
-  if (pz.tokens) return pz.tokens.map((w) => w.map((t) => '○△□◇┴∪┼✕◗⋎⌣▽'[t.g % 12]).join('')).join(' ');
-  return '';
+function previewOf(pz, mod) {
+  if (pz.tokens && mod?.glyphSvg) return h('span.ic-glyphs', { html: pz.tokens.flat().slice(0, 22).map((t) => mod.glyphSvg(t.g)).join('') });
+  let s = '';
+  if (pz.cipherDisplay) s = pz.cipherDisplay;
+  else if (pz.cipher && typeof pz.cipher === 'string') s = groups(pz.cipher, 5);
+  else if (pz.cols) s = groups(pz.cols.join(''), 5);
+  else if (pz.c1) s = pz.c1.slice(0, 30).map((n) => String(n).padStart(2, '0')).join(' ');
+  else if (pz.msg) s = pz.msg.slice(0, 6).map((w) => pz.book[w]).join(' ');
+  return s.slice(0, 34);
 }
 
 route(/^#\/$/, () => {
@@ -145,7 +155,7 @@ route(/^#\/$/, () => {
         h('span.tl-title', c.title),
         h('span.tl-sub', open ? c.short : c.place),
         broken ? h('span.tl-grades', { 'aria-label': `${g.size} of 3 grades solved` }, ...[0, 1, 2].map((i) => h('i', { class: g.has(i) ? 'on' : '' }))) : null),
-      open ? icon('chev', 'ic chev') : icon('lock', 'ic lockic'))));
+      open ? emblem(c.id, 'tl-emblem') : icon('lock', 'ic lockic'))));
   }
   const epi = brokenCount() === total;
   timeline.append(h('li', h(epi ? 'a.tl-row' : 'div.tl-row', epi ? { href: '#/epilogue' } : { class: 'dim' }, h('span.tl-dot', { class: epi ? 'done' : 'locked' }), h('span.tl-body', h('span.tl-top', h('span.tl-year', EPILOGUE.year)), h('span.tl-title', 'Epilogue: ' + EPILOGUE.title), h('span.tl-sub', epi ? 'Public keys' : 'After the last chapter')), epi ? icon('chev', 'ic chev') : null)));
@@ -154,6 +164,7 @@ route(/^#\/$/, () => {
     h('header.page-head', h('div.head-row', h('div.brand', icon('lock'), h('span', 'Cipher')), h('span.small.mute', `${brokenCount()} of ${total} broken`))),
     dailyCard(),
     cur ? h('a.continue', { href: `#/chapter/${cur.id}` },
+      emblem(cur.id, 'cont-emblem'),
       h('span.eyebrow.accent', store.isBroken(cur.id) ? 'Continue' : cur.n === 1 ? 'Start here' : 'Next case'),
       h('span.cont-title', cur.title),
       h('span.cont-sub', `${cur.year} · ${cur.place} · ${cur.short}`),
@@ -171,21 +182,21 @@ route(/^#\/chapter\/(\w+)$/, (id) => {
   const broken = !!st.caseSolved;
   const g = gradesSolved(id);
   const next = CHAPTERS[c.n];
-  const practice = broken ? h('section.card.pad.stack-sm',
+  const practice = broken || store.pref('openAll', false) ? h('section.card.pad.stack-sm',
     h('div.head-row', h('h2.card-title', 'Fresh intercepts'), h('span.small.mute', plural(st.solves || 0, 'solve'))),
     h('p.small.mute', 'Endless new messages with random keys. Each grade is harder.'),
     ...[0, 1, 2].map((gr) => {
       const saved = store.saved(`${id}:p${gr}`);
       return h('a.grade-row', { href: `#/play/${id}/practice/${gr}` },
         h('span.grade-n', { class: g.has(gr) ? 'on' : '' }, GRADES[gr]),
-        h('span.grade-body', h('span.grade-t', `Grade ${GRADES[gr]}`), h('span.grade-d', c.grades[gr])),
+        h('span.grade-body', h('span.grade-t', `Grade ${GRADES[gr]}`, gradeStat(id, gr)), h('span.grade-d', c.grades[gr])),
         h('span.grade-go', saved ? 'Resume' : 'Start', icon('chev')));
     }),
     st.best != null ? h('p.small.mute', icon('clock', 'ic inline'), ` Best clean solve: ${fmtTime(st.best)}`) : null) : null;
 
   page(null,
     h('header.page-head', h('a.back', { href: '#/' }, icon('back'), 'Chamber')),
-    h('div.ch-hero', h('span.eyebrow.accent', `Chapter ${c.n} · ${c.year} · ${c.place}`), h('h1.title', c.title)),
+    h('div.ch-hero', h('div.ch-hero-t', h('span.eyebrow.accent', `Chapter ${c.n} · ${c.year} · ${c.place}`), h('h1.title', c.title)), emblem(c.id, 'hero-emblem')),
     h('div.story', ...c.story.map((p) => h('p', p))),
     h('section.card.tool-card', h('span.eyebrow', 'Your tool'), h('h2.card-title', c.tool), h('p.small', c.toolText)),
     h('section.card.case-card', { class: broken ? 'broken' : '' },
@@ -213,7 +224,7 @@ route(/^#\/play\/daily$/, () => { const p = dailyPlan(); playScreen({ id: p.ch, 
 
 async function playScreen({ id, kind, grade, seed, day }) {
   const c = byId[id];
-  if (!c || (kind !== 'daily' && !isUnlocked(c)) || (kind === 'practice' && !store.isBroken(id))) return go('#/', true);
+  if (!c || (kind !== 'daily' && !isUnlocked(c)) || (kind === 'practice' && !store.isBroken(id) && !store.pref('openAll', false))) return go('#/', true);
   const mod = await loadBench(c.bench);
   const slot = kind === 'daily' ? `daily:${day}` : kind === 'case' ? `${id}:case` : `${id}:p${grade}`;
   const savedSlot = store.saved(slot);
@@ -251,7 +262,7 @@ async function playScreen({ id, kind, grade, seed, day }) {
   let coachEl = null;
   if (kind === 'case' && mod.coachSteps && !store.isBroken(id)) { coachEl = coach(mod.coachSteps); }
   const intro = kind === 'case' ? h('p.bench-intro', c.caseIntro) : null;
-  benchRoot.append(bar, h('div.bench-scroll', intro, coachEl?.el, body));
+  benchRoot.append(bar, h('div.bench-scroll', { class: mod.layout === 'fill' ? 'fill' : '' }, intro, coachEl?.el, body));
   updateHint();
 
   const tick = () => { timeEl.textContent = fmtTime(now()); };
@@ -277,7 +288,7 @@ async function playScreen({ id, kind, grade, seed, day }) {
       if (!replay) store.addSolve(id, { kind, ms, hints, tier: grade, source: pz.source?.id, day });
       if (pz.source?.id && !pz.source.invented) store.markUsed(id, pz.source.id);
       haptic(30);
-      reveal({ c, pz, ms, hints, kind, grade, unlocked: kind === 'case' && !wasBroken ? CHAPTERS[c.n] : null, extra, day });
+      reveal({ c, pz, ms, hints, kind, grade, unlocked: kind === 'case' && !wasBroken ? CHAPTERS[c.n] : null, extra, day, keyLine: mod.keyLine?.(pz) });
     },
     event(name) { coachEl?.event(name); },
     save(s) { state = s; persist(); },
@@ -299,6 +310,7 @@ async function playScreen({ id, kind, grade, seed, day }) {
       h('h2.sheet-title', c.title),
       kind === 'practice' ? h('button.menu-row', { type: 'button', onclick: () => { s.close(); pz = fresh(String(Math.random())); state = null; elapsed = 0; hints = 0; t0 = performance.now(); updateHint(); mountPz(); } }, 'New intercept') : null,
       h('button.menu-row', { type: 'button', onclick: () => { s.close(); state = null; elapsed = 0; hints = 0; t0 = performance.now(); updateHint(); mountPz(); } }, 'Start this one again'),
+      h('button.menu-row', { type: 'button', onclick: () => { s.close(); showTips(c); } }, 'How to break it'),
       h('button.menu-row', { type: 'button', onclick: () => { s.close(); go(`#/chapter/${id}`); } }, 'Read the chapter'),
       h('button.menu-row.danger', { type: 'button', onclick: () => { s.close(); giveUp(); } }, 'Show the answer')), { label: 'Puzzle menu' });
   }
@@ -306,11 +318,15 @@ async function playScreen({ id, kind, grade, seed, day }) {
     inst?.reveal?.();
     solvedFlag = true; clearInterval(tickT);
     store.setSaved(slot, null);
-    setTimeout(() => reveal({ c, pz, ms: now(), hints, kind, grade, gaveUp: true, day }), 500);
+    setTimeout(() => reveal({ c, pz, ms: now(), hints, kind, grade, gaveUp: true, day, keyLine: mod.keyLine?.(pz) }), 500);
   }
 
   mountPz();
   cleanup = () => { clearInterval(tickT); document.removeEventListener('visibilitychange', onVis); if (!solvedFlag) { elapsed = now(); persist(); } inst?.destroy?.(); };
+}
+
+function showTips(c) {
+  sheet(h('div', h('span.eyebrow.accent', c.tool), h('h2.sheet-title', 'How to break it'), h('p.small.mute', c.toolText), h('ol.tips', ...(c.tips || []).map((t) => h('li', t)))), { label: 'How to break it' });
 }
 
 // ---------- The reveal ----------
@@ -319,7 +335,8 @@ function displayText(pz) {
   if (pz.source?.translation) return t;
   return t;
 }
-function reveal({ c, pz, ms, hints, kind, grade, unlocked, gaveUp, extra, day }) {
+function reveal({ c, pz, ms, hints, kind, grade, unlocked, gaveUp, extra, day, keyLine }) {
+  document.getElementById('toast')?.classList.remove('show');
   const text = displayText(pz);
   const textEl = h('p.rv-text');
   const stamp = h('div.stamp', { class: gaveUp ? 'given' : '' }, gaveUp ? 'Answer' : 'Broken');
@@ -329,11 +346,12 @@ function reveal({ c, pz, ms, hints, kind, grade, unlocked, gaveUp, extra, day })
         : h('a.btn.primary.wide', { href: '#/daily', onclick: () => close() }, 'Done');
   const box = h('div.reveal', { role: 'dialog', 'aria-modal': 'true', 'aria-label': gaveUp ? 'The answer' : 'Broken' },
     h('div.rv-card',
-      stamp,
+      h('div.rv-top', stamp, emblem(c.id, 'rv-emblem')),
       h('span.eyebrow', `${c.title}${kind === 'daily' ? ' · Daily' : kind === 'practice' ? ` · Grade ${GRADES[grade]}` : ' · The case'}`),
       textEl,
       pz.source?.translation ? h('p.rv-trans', pz.source.translation) : null,
       h('p.rv-src', sourceLine(pz.source)),
+      keyLine ? h('p.rv-key', icon('lock', 'ic inline'), ' ', keyLine) : null,
       h('div.rv-stats',
         h('span.rv-stat', icon('clock'), fmtTime(ms)),
         h('span.rv-stat', icon('hint'), hints ? plural(hints, 'hint') : 'No hints'),
@@ -416,7 +434,8 @@ route(/^#\/record$/, () => {
     recent.length ? h('section.section', h('h2.eyebrow', 'Recent'), h('ul.card.list.recents', ...recent)) : null,
     h('section.section', h('h2.eyebrow', 'Settings'), h('div.card.list',
       toggle('haptics', 'Vibration', 'A light tap on key presses and solves', true),
-      toggle('timer', 'Show the timer', 'Times are recorded either way', true))),
+      toggle('timer', 'Show the timer', 'Times are recorded either way', true),
+      toggle('openAll', 'Open every chapter', 'Skip ahead without breaking the cases in order', false))),
     h('section.section', h('h2.eyebrow', 'Your data'), h('div.card.pad.stack-sm',
       h('p.small.mute', 'Everything stays on this device. Export a copy to keep it safe or move it to another phone.'),
       h('div.btn-row',

@@ -39,6 +39,8 @@ export const coachSteps = [
   { text: 'A run of good letters across one boundary means those two columns belong side by side. Build outward from there.' },
 ];
 
+export const keyLine = (pz) => `Keyword: ${pz.keyword}`;
+
 export function mount(root, pz, api, saved) {
   // view[i] = which transmitted column sits in place i. Starts as sent.
   let view = saved?.view || pz.cols.map((_, i) => i);

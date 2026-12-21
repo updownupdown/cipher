@@ -44,6 +44,8 @@ export const coachSteps = [
   { text: 'Extend what you found: guess how a word ends, put the guess in that cable, and the other fills in. Tap any letter to fix it by hand.' },
 ];
 
+export const keyLine = () => 'One pad page, used twice';
+
 export function mount(root, pz, api, saved) {
   // known[i] = guessed letter of cable A at i (cable B follows from it).
   const known = saved?.known ? saved.known.slice() : Array(pz.n).fill(null);
@@ -68,6 +70,7 @@ export function mount(root, pz, api, saved) {
     h('section.panel.msg-panel', h('div.panel-head', h('span.eyebrow', 'Two cables, one pad'), status), cables),
     h('section.panel.drag-panel',
       h('div.crib-row', input, rowSeg),
+      h('div.chips.crib-chips', ...[' THE ', ' AND ', ' OF THE ', ' TO ', ' WILL ', 'ING ', ' MEET ', ' AT THE '].map((w) => h('button.chip.sm', { type: 'button', onclick: () => { crib = w; input.value = w; slider.max = Math.max(0, pz.n - crib.length); at = Math.min(at, +slider.max); slider.value = at; api.event('type'); render(); } }, w.replace(/ /g, '·').toLowerCase()))),
       h('div.ctrl-row', h('button.round-btn', { type: 'button', 'aria-label': 'Move left', onclick: () => { at = Math.max(0, at - 1); slider.value = at; api.event('drag'); render(); } }, icon('left')), slider, h('button.round-btn', { type: 'button', 'aria-label': 'Move right', onclick: () => { at = Math.min(+slider.max, at + 1); slider.value = at; api.event('drag'); render(); } }, icon('right'))),
       h('div.ctrl-row', h('span.small.mute.grow', 'Places where the other cable reads best:'), keepBtn),
       best),

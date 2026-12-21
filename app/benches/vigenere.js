@@ -75,6 +75,8 @@ export function kasiski(c) {
   return out.sort((a, b) => b.f.length - a.f.length || b.pos.length - a.pos.length).slice(0, 12);
 }
 
+export const keyLine = (pz) => `Keyword: ${pz.key}`;
+
 export function mount(root, pz, api, saved) {
   let step = saved?.len ? 2 : 1;
   let len = saved?.len || 0;

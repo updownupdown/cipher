@@ -1,0 +1,15 @@
+// A small line emblem for each chapter's tool. 48 × 48, drawn in currentColor.
+const S = (body) => `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+
+export const EMBLEM = {
+  scytale: S('<rect x="20" y="5" width="8" height="38" rx="4"/><path d="M14 12l20 6M14 19l20 6M14 26l20 6M14 33l20 6" opacity=".55"/><path d="M14 12v27M34 18v27" opacity=".3"/>'),
+  caesar: S('<circle cx="24" cy="24" r="18"/><circle cx="24" cy="24" r="11"/><circle cx="24" cy="24" r="3" fill="currentColor"/>' + Array.from({ length: 13 }, (_, i) => { const a = (i / 13) * Math.PI * 2; return `<path d="M${(24 + Math.cos(a) * 12.5).toFixed(1)} ${(24 + Math.sin(a) * 12.5).toFixed(1)}L${(24 + Math.cos(a) * 16.5).toFixed(1)} ${(24 + Math.sin(a) * 16.5).toFixed(1)}"/>`; }).join('') + '<path d="M24 2v5" stroke-width="2.4"/>'),
+  kindi: S('<path d="M6 41h36"/><rect x="8" y="12" width="5" height="29" rx="1"/><rect x="16" y="19" width="5" height="22" rx="1"/><rect x="24" y="25" width="5" height="16" rx="1"/><rect x="32" y="30" width="5" height="11" rx="1"/><path d="M8 7l4 3 4-3" opacity=".5"/>'),
+  babington: S('<circle cx="13" cy="15" r="5"/><circle cx="13" cy="15" r="1.4" fill="currentColor"/><path d="M29 10l6 10H23z"/><path d="M8 30v10M4 35h8"/><path d="M24 29q5 12 10 0"/><path d="M38 28l4 4M42 28l-4 4" opacity=".5"/><path d="M36 38h6" opacity=".5"/>'),
+  vigenere: S('<rect x="6" y="6" width="36" height="36" rx="3"/><path d="M6 15h36M15 6v36" opacity=".5"/><path d="M22 22h3M29 22h3M36 22h3M22 29h3M29 29h3M36 29h3M22 36h3M29 36h3" stroke-width="2.2"/><path d="M9.5 10.5h2M9.5 22h2M9.5 29h2M9.5 36h2M22 10.5h2M29 10.5h2M36 10.5h2" stroke-width="2"/>'),
+  playfair: S('<rect x="7" y="7" width="34" height="34" rx="3"/>' + [13.8, 20.6, 27.4, 34.2].map((v) => `<path d="M${v} 7v34M7 ${v}h34" opacity=".45"/>`).join('') + '<rect x="14.6" y="14.6" width="12.6" height="12.6" stroke-width="2.2"/>'),
+  zimmermann: S('<rect x="5" y="9" width="38" height="30" rx="2.5"/><path d="M5 12l19 13 19-13" opacity=".45"/><path d="M11 31h6M20 31h6M29 31h6M11 35h6M20 35h6" stroke-width="2"/>'),
+  adfgvx: S('<rect x="7" y="6" width="7" height="36" rx="2"/><rect x="17" y="6" width="7" height="36" rx="2"/><rect x="27" y="10" width="7" height="36" rx="2" transform="translate(0 -4)"/><rect x="37" y="6" width="5" height="36" rx="2" opacity=".5"/><path d="M20 2l10 0M30 2l-3-2" opacity=".6"/>'),
+  enigma: S('<circle cx="24" cy="24" r="17"/><circle cx="24" cy="24" r="6"/>' + Array.from({ length: 20 }, (_, i) => { const a = (i / 20) * Math.PI * 2; return `<path d="M${(24 + Math.cos(a) * 17).toFixed(1)} ${(24 + Math.sin(a) * 17).toFixed(1)}L${(24 + Math.cos(a) * 20).toFixed(1)} ${(24 + Math.sin(a) * 20).toFixed(1)}"/>`; }).join('') + '<path d="M24 18v-6M24 36v-6" opacity=".5"/>'),
+  venona: S('<rect x="5" y="11" width="30" height="10" rx="2"/><rect x="13" y="27" width="30" height="10" rx="2"/><path d="M10 16h2M15 16h2M20 16h2M25 16h2M18 32h2M23 32h2M28 32h2M33 32h2M38 32h2" stroke-width="2.2"/><path d="M24 21v6" stroke-dasharray="2 2"/>'),
+};

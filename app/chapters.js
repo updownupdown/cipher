@@ -13,6 +13,7 @@ export const CHAPTERS = [
     ],
     caseIntro: 'A strip of leather has reached the admiral’s ship. Find the rod it was written on.',
     after: 'Lysander obeyed. A transposition hides nothing about which letters are present, only where they sit, and a patient reader with a few rods can always find the order. The next cipher hides the letters themselves.',
+    tips: ['Every letter is already the right letter; only the order is wrong.', 'A full rod uses every row, so the right thickness usually divides the strip’s length evenly.', 'Look for common words like THE, AND or ING forming along a row.'],
     grades: ['Short strips, readable rows glow', 'Longer strips, rods up to 9 letters', 'Long strips, rods up to 12, no help'],
   },
   {
@@ -25,6 +26,7 @@ export const CHAPTERS = [
     ],
     caseIntro: 'A tablet in Caesar’s hand. Turn the wheel until the Latin historian’s own words appear.',
     after: 'Shift ciphers survived for centuries anyway, in schoolrooms, diaries and even, in 1915, the Russian army’s field messages. The fix seemed obvious: don’t shift the alphabet, shuffle it.',
+    tips: ['There are only 25 shifts. “Try all 25” shows them side by side.', 'Find the commonest letter: it is probably E. Its distance from E is the shift.', 'Short words help: a one-letter word is A or I.'],
     grades: ['Short messages with spaces', 'Longer messages, any shift', 'Letters run together in fives'],
   },
   {
@@ -38,6 +40,7 @@ export const CHAPTERS = [
     ],
     caseIntro: 'Legrand’s pirate note from “The Gold-Bug”, enciphered afresh. Start with the commonest letter.',
     after: 'From al-Kindi on, any simple substitution was readable by someone patient enough to count. Code makers spent the next seven centuries trying to blur the counts.',
+    tips: ['Start with the tallest bar: it is usually E, then T, A, O, I, N.', 'A repeated three-letter word is often THE or AND.', 'Tap a word, then a suggestion under the bars, to try a whole word at once.', 'Doubled letters are usually LL, EE, SS, OO or TT.'],
     grades: ['Spaces kept, two letters given', 'Spaces kept, nothing given', 'No spaces: letters in fives'],
   },
   {
@@ -51,6 +54,7 @@ export const CHAPTERS = [
     ],
     caseIntro: 'A letter smuggled out in a beer barrel. Find the nulls first: they break up the patterns of real words.',
     after: 'A cipher that is weak gives a false sense of safety, and that can be worse than no cipher at all. Mary wrote openly because she trusted hers.',
+    tips: ['A symbol alone between gaps is probably a whole word.', 'Nulls appear anywhere, even mid-word, and break up word shapes. Mark them first.', 'Once the nulls are gone, count the rest as al-Kindi would.'],
     grades: ['Two nulls, four code words', 'Four nulls, six code words', 'Five nulls, eight code words'],
   },
   {
@@ -64,6 +68,7 @@ export const CHAPTERS = [
     ],
     caseIntro: 'Dickens, enciphered with a repeating keyword. “It was the” repeats, and so do its ciphertexts.',
     after: 'After Kasiski, any repeating key was a weakness. The next century’s ciphers either scrambled letters in pairs, or tried for keys that never repeat at all.',
+    tips: ['Repeats sit a multiple of the key length apart. The length that divides most gaps is your best bet.', 'Check with the coincidence test: the right length makes every column look like English (about .067).', 'For each column, line the tall bars up with E, T and A. Watch the message: right columns make every few letters read.'],
     grades: ['Keys of 3 or 4 letters', 'Keys of 5 or 6 letters', 'Keys of 7 to 9 letters'],
   },
   {
@@ -77,6 +82,7 @@ export const CHAPTERS = [
     ],
     caseIntro: 'The PT-109 message, as it is usually quoted, under the key ROYAL NEW ZEALAND NAVY. Some cells of the square are smudged.',
     after: 'Playfair was retired from serious use long before the war ended. Enciphering by hand had hit its limits; the next steps would mix ciphers together, or hand the work to machines.',
+    tips: ['Tap a pair to see which rule decodes it: row, column or rectangle.', 'After the keyword, the rest of the alphabet follows in order, skipping J. Missing letters usually fit that run.', 'Pairs that read “··” touch a smudged cell. Fill the cell that unlocks the most pairs first.'],
     grades: ['Four cells missing', 'Seven cells missing', 'Ten cells missing'],
   },
   {
@@ -90,6 +96,7 @@ export const CHAPTERS = [
     ],
     caseIntro: 'The opening of Zimmermann’s telegram, in a one-part code. Room 40 has recovered most groups; the rest are yours.',
     after: 'Room 40’s greatest success was also its most careful: Britain obtained a second copy from Mexico City so Germany would blame a leak there, not suspect its codes were read.',
+    tips: ['The book is alphabetical: a missing word must fall between its neighbours’ words.', 'Read the words around the gap; grammar narrows it fast.', 'The same number always means the same word.'],
     grades: ['A few missing groups', 'About a third missing', 'Half the groups missing'],
   },
   {
@@ -103,6 +110,7 @@ export const CHAPTERS = [
     ],
     caseIntro: 'The Radiogram of Victory, in English. Painvin broke the original German. The checkerboard is in hand; put the columns in order.',
     after: 'The original read “Munitionierung beschleunigen Punkt Soweit nicht eingesehen auch bei Tag”: speed up the ammunition supply, even by day where not seen.',
+    tips: ['Pairs read across rows, two letters per plain letter.', 'When two columns side by side make a good pair of letters, they likely belong together. Build outward.', 'Use the captured checkerboard to read each pair.'],
     grades: ['Four columns', 'Six columns', 'Eight columns'],
   },
   {
@@ -116,6 +124,7 @@ export const CHAPTERS = [
     ],
     caseIntro: 'A weather report, sent at 06:00 as every morning. It begins WETTER. The left and middle rotors are known; find the right one.',
     after: 'By the end of the war Bletchley Park was reading thousands of Enigma messages a day. Its work stayed secret until the 1970s.',
+    tips: ['The crib must line up letter for letter. Enigma never enciphers a letter as itself, so some positions are impossible.', 'A wrong rotor scrambles every letter, so partial matches mean little.', 'With every rotor unknown, run the bombe on each possible wheel order and test its stops.'],
     grades: ['Only the right rotor unknown', 'Middle and right rotors unknown', 'All three rotors: run the bombe'],
   },
   {
@@ -129,6 +138,7 @@ export const CHAPTERS = [
     ],
     caseIntro: 'Two cables on the same pad page. Try a common word, like “ the ”, in either one and slide it along.',
     after: 'The pad never failed; people did. Within a few decades the problem of sharing keys at all would get a mathematical answer.',
+    tips: ['Try a common word with its spaces, like “ the ”, and slide it along.', 'Keep only places where the other cable shows real letters or words.', 'Extend fragments: guess how a word ends, and the other cable fills in too.'],
     grades: ['Short cables', 'Longer cables', 'Long cables, fewer clues'],
   },
 ];

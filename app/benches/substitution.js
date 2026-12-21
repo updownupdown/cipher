@@ -3,7 +3,8 @@ import { h, A, lettersOnly, normalize, groups } from '../util.js';
 import { randomKey, substitute } from '../crypto.js';
 import { plaintextFor, passageById } from '../corpus.js';
 import { counts, EN_ORDER } from '../english.js';
-import { keyboard, bars, pairText, icon } from '../kit.js';
+import { keyboard, bars, pairText, icon, haptic } from '../kit.js';
+import { fits } from '../words.js';
 
 const GRADE = [
   { min: 90, max: 260, spaced: true, givens: 2 },
@@ -36,12 +37,16 @@ export function makeCase() {
   return build(passageById['poe-goldbug'], key, 0, true, 0);
 }
 
+export const layout = 'fill';
+
 export const coachSteps = [
   { text: 'Tap any letter in the message to select it. The bars show how often each cipher letter appears.', until: 'select' },
   { text: 'The tallest bar is probably E. Select that letter, then tap E on the keyboard.', until: 'assign' },
   { text: 'Now try T and H: look for a three-letter word that repeats. THE is the commonest word in English.', until: 'five' },
   { text: 'Short words help: one-letter words are A or I, and a doubled pair is often SS, EE, TT or LL. Keep going.' },
 ];
+
+export const keyLine = (pz) => `Cipher alphabet: ${pz.key}`;
 
 export function mount(root, pz, api, saved) {
   const guess = { ...pz.given, ...(saved?.guess || {}) };
@@ -51,10 +56,14 @@ export function mount(root, pz, api, saved) {
   const order = Object.entries(cnt).filter((x) => x[1] > 0).sort((a, b) => b[1] - a[1]);
   let sel = saved?.sel || order.find(([c]) => !guess[c])?.[0] || order[0][0];
   let done = false;
+  const cWords = pz.cipherDisplay.split(' ').map((w) => w.replace(/[^A-Z]/g, ''));
+  let selWord = null;
+  const spaced = pz.cipherDisplay.includes(' ') && pz.grade < 2;
 
   const msg = h('div.msg-scroll.tall');
   const barsEl = h('div.bars-wrap');
   const prompt = h('div.prompt');
+  const fitRow = h('div.fit-row');
   const status = h('div.status-line', { 'aria-live': 'polite' });
 
   const kb = keyboard((l) => assign(l), {
@@ -64,16 +73,27 @@ export function mount(root, pz, api, saved) {
       if (owner) return { tone: 'used', sub: owner.toLowerCase(), aria: `${l}, used for ${owner}` };
       return {};
     },
-    extra: [{ text: 'Clear', icon: 'eraser', label: 'Clear this letter', span: 2, onclick: () => unassign() }],
+    extra: [{ text: 'Clear', icon: 'eraser', label: 'Clear this letter', span: 1.6, onclick: () => unassign() }],
   });
 
   root.append(
     h('section.panel.msg-panel', h('div.panel-head', h('span.eyebrow', 'The intercept'), status), msg),
-    h('section.panel.tools', barsEl, prompt),
+    h('section.panel.tools', barsEl, prompt, fitRow),
     h('section.kb-wrap', kb.el),
   );
 
-  function selectLetter(c) { sel = c; api.event('select'); render(); }
+  function selectLetter(c, wi = null) { sel = c; selWord = wi; api.event('select'); render(); }
+
+  function applyWord(cw, w) {
+    for (let i = 0; i < w.length; i++) {
+      const c = cw[i], p = w[i];
+      if (locked.has(c)) continue;
+      for (const k of Object.keys(guess)) if (guess[k] === p && k !== c && !locked.has(k)) delete guess[k];
+      guess[c] = p;
+    }
+    haptic(10); api.event('assign'); api.event('five');
+    render(); check();
+  }
 
   function assign(l) {
     if (done) return;
@@ -102,11 +122,11 @@ export function mount(root, pz, api, saved) {
   }
 
   function render() {
-    const words = pz.cipherDisplay.split(' ').map((w) => [...w].map((c) => {
+    const words = pz.cipherDisplay.split(' ').map((w, wi) => [...w].map((c) => {
       if (!/[A-Z]/.test(c)) return { c, p: c, tone: 'punct' };
       const g = guess[c];
-      const tone = [c === sel ? 'sel' : '', g ? 'set' : 'blank', locked.has(c) ? 'given' : ''].join(' ').trim();
-      return { c, p: g || '', tone, onclick: () => selectLetter(c), aria: `Cipher ${c}${g ? `, read as ${g}` : ''}` };
+      const tone = [c === sel ? 'sel' : '', wi === selWord ? 'inword' : '', g ? 'set' : 'blank', locked.has(c) ? 'given' : ''].join(' ').trim();
+      return { c, p: g || '', tone, onclick: () => selectLetter(c, wi), aria: `Cipher ${c}${g ? `, read as ${g}` : ''}` };
     }));
     msg.replaceChildren(pairText(words));
     const top = order.slice(0, 14);
@@ -116,7 +136,20 @@ export function mount(root, pz, api, saved) {
     );
     const pct = Math.round((100 * (cnt[sel] || 0)) / cipherLetters.length);
     prompt.replaceChildren(h('span', h('b.mono', sel), ` appears ${cnt[sel] || 0} times (${pct}%). `, guess[sel] ? h('span.mute', `You read it as ${guess[sel]}.`) : h('span.mute', 'What is it?')));
+    renderFits();
     kb.refresh();
+  }
+  function renderFits() {
+    fitRow.replaceChildren();
+    if (!spaced || selWord == null) return;
+    const cw = cWords[selWord];
+    if (!cw || cw.length < 2 || cw.length > 12) return;
+    const all = fits(cw, Object.fromEntries(Object.entries(guess).filter(([c]) => !cw.includes(c) || true)));
+    const filled = [...cw].every((c) => guess[c]);
+    if (filled) return;
+    const list = all.slice(0, 10);
+    fitRow.append(h('span.fit-l', list.length ? `Fits ${cw.length}-letter word:` : 'No common word fits these letters.'),
+      ...list.map((w) => h('button.chip.sm', { type: 'button', onclick: () => applyWord(cw, w) }, w.toLowerCase())));
   }
   render(); check();
 

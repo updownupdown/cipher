@@ -20,12 +20,20 @@ const REPORTS = [
 const CRIB = 'WETTER';
 const ORDERS = [['I', 'II', 'III'], ['I', 'III', 'II'], ['II', 'I', 'III'], ['II', 'III', 'I'], ['III', 'I', 'II'], ['III', 'II', 'I']];
 
-function build(order, start, report, known, candidates, grade) {
-  const plain = report[0].replace(/ /g, 'X');
+const PREFIXES = [['AN BDU', 'To U-boat command.'], ['FUNKSPRUCH', 'Radio message.'], ['NR VIER', 'Number four.'], ['VON FLOTTE', 'From the fleet.'], ['AN OKM', 'To naval high command.'], ['VON GRUPPE WEST', 'From Group West.']];
+
+function build(order, start, report, known, candidates, grade, prefix = null) {
+  const text = prefix ? `${prefix[0]} ${report[0]}` : report[0];
+  const plain = text.replace(/ /g, 'X');
+  const cribAt = prefix ? prefix[0].length + 1 : 0;
   const m = makeEnigma(order);
   const cipher = m.run(plain, start).out;
-  return { source: { id: `wx-${report[0].slice(0, 20)}`, text: report[0], work: 'A weather report in the style of 1940', translation: report[1], invented: true }, order, start, plain, cipher, known, candidates, grade };
+  const translation = prefix ? `${prefix[1]} ${report[1]}` : report[1];
+  return { source: { id: `wx-${report[0].slice(0, 20)}`, text, work: 'A weather report in the style of 1940', translation, invented: true }, order, start, plain, cipher, known, candidates, grade, cribAt };
 }
+
+/** Enciphering the crib from a start position, placed `at` letters into the message. */
+const cribAtPos = (m, start, at) => m.run('A'.repeat(at) + CRIB, start).out.slice(at);
 
 export function make(rng, grade) {
   const report = pick(rng, REPORTS);
@@ -33,7 +41,7 @@ export function make(rng, grade) {
   const start = [randInt(rng, 26), randInt(rng, 26), randInt(rng, 26)];
   const known = grade === 0 ? [true, true, false] : grade === 1 ? [true, false, false] : [false, false, false];
   const candidates = grade === 2 ? shuffle(rng, [order, ...shuffle(rng, ORDERS.filter((o) => o.join() !== order.join())).slice(0, 2)]) : null;
-  return build(order, start, report, known, candidates, grade);
+  return build(order, start, report, known, candidates, grade, grade === 2 ? pick(rng, PREFIXES) : null);
 }
 export function makeCase() {
   return build(['I', 'II', 'III'], [1, 5, 10], REPORTS[0], [true, true, false], null, 0);
@@ -45,29 +53,36 @@ export const coachSteps = [
   { text: 'All six match. The rest of the message will read with the same setting.' },
 ];
 
+export const keyLine = (pz) => `Wheels ${pz.order.join(' ')} at ${pz.start.map((v) => A[v]).join(' ')}`;
+
 export function mount(root, pz, api, saved) {
   let order = saved?.order || (pz.candidates ? pz.candidates[0] : pz.order);
   let start = saved?.start || pz.start.map((v, i) => (pz.known[i] ? v : 0));
   if (!saved && !pz.known[2] && start[2] === pz.start[2]) start[2] = (start[2] + 7) % 26;
+  const placing = pz.grade === 2;
+  let at = placing ? (saved?.at ?? null) : 0;
+  let slide = at ?? 0;
   let tape = '';
   let done = false;
   let busy = false;
 
   const status = h('div.status-line', { 'aria-live': 'polite' });
   const cribCard = h('section.panel.crib');
+  const placeEl = placing ? h('section.panel.place') : null;
   const rotorsEl = h('div.rotors');
   const toolEl = h('div.bombe-tools');
   const lamps = h('div.lamps', { 'aria-hidden': 'true' });
   const keys = h('div.ekeys');
   const tapeEl = h('div.tape');
-  root.append(
+  root.append(...[
     cribCard,
+    placeEl,
     h('section.panel.rotor-panel', h('div.panel-head', h('span.eyebrow', 'Start position'), status), rotorsEl, toolEl),
     h('details.panel.machine', { open: pz.grade === 0 ? true : null }, h('summary', h('span.eyebrow', 'Try the machine'), h('span.small.mute', 'Type to see the rotors step')), lamps, keys, tapeEl),
-  );
+  ].filter(Boolean));
 
   const machine = () => makeEnigma(order);
-  const cribOut = () => machine().run(CRIB, start).out;
+  const target = () => pz.cipher.slice(at, at + CRIB.length);
 
   const QWERTZ = ['QWERTZUIO', 'ASDFGHJK', 'PYXCVBNML'];
   function buildMachine() {
@@ -80,7 +95,7 @@ export function mount(root, pz, api, saved) {
     haptic(6);
     const out = machine().run(tape, start).out;
     const lit = out[out.length - 1];
-    lamps.querySelectorAll('.lamp').forEach((l) => l.classList.toggle('lit', l.dataset.l === lit));
+    lamps.querySelectorAll('.lamp').forEach((l) => { l.classList.toggle('lit', l.dataset.l === lit); l.classList.toggle('pressed', l.dataset.l === c && l.dataset.l !== lit); });
     renderTape();
   }
   function renderTape() {
@@ -95,25 +110,55 @@ export function mount(root, pz, api, saved) {
   function setRotor(i, v) {
     if (pz.known[i] || done || busy) return;
     start = start.slice(); start[i] = mod(v, 26);
-    haptic(5); api.event('turn'); api.save({ order, start });
+    haptic(5); api.event('turn'); api.save({ order, start, at });
     render();
   }
 
   function renderCrib() {
-    const out = cribOut();
-    const match = [...out].filter((c, i) => c === pz.cipher[i]).length;
-    const intercept = groups(pz.cipher, 5);
+    const intercept = h('p.icept', ...[...pz.cipher].map((c, i) => h('span', { class: [at != null && i >= at && i < at + CRIB.length ? 'hi' : '', i % 5 === 4 ? 'gap' : ''].join(' ') }, c)));
+    if (at == null) {
+      cribCard.replaceChildren(h('div.panel-head', h('span.eyebrow', 'Intercept · 06:00'), h('span.small.mute', `${pz.cipher.length} letters`)), intercept,
+        h('p.small.mute', 'This report has a header before the weather. Place the crib WETTER below first.'));
+      return 0;
+    }
+    const out = cribAtPos(machine(), start, at);
+    const tg = target();
+    const match = [...out].filter((c, i) => c === tg[i]).length;
     cribCard.replaceChildren(
       h('div.panel-head', h('span.eyebrow', 'Intercept · 06:00'), h('span.small.mute', `${pz.cipher.length} letters`)),
-      h('p.intercept', h('span.icept-hi', intercept.slice(0, 7)), intercept.slice(7)),
+      intercept,
       h('div.crib-grid',
         h('span.crib-l', 'Crib'), h('span.crib-t', CRIB),
-        h('span.crib-l', 'Intercept'), h('span.crib-t', pz.cipher.slice(0, 6)),
-        h('span.crib-l', 'Your rotors'), h('span.crib-t', ...[...out].map((c, i) => h('span', { class: c === pz.cipher[i] ? 'm-ok' : 'm-no' }, c)))),
-      h('p.small', { class: match === 6 ? 'good' : 'mute' }, match === 6 ? 'All six match.' : `${match} of 6 letters match.`),
+        h('span.crib-l', at ? `Intercept @${at + 1}` : 'Intercept'), h('span.crib-t', tg),
+        h('span.crib-l', 'Your rotors'), h('span.crib-t', ...[...out].map((c, i) => h('span', { class: c === tg[i] ? 'm-ok' : 'm-no' }, c)))),
+      h('div.match-meter', { 'aria-label': `${match} of 6 letters match` }, ...[...CRIB].map((_, i) => h('i', { class: out[i] === tg[i] ? 'on' : '' })), h('span.small', { class: match === 6 ? 'good' : 'mute' }, match === 6 ? 'All six match.' : `${match} of 6 match`)),
     );
     if (match === 6) api.event('six');
     return match;
+  }
+
+  function renderPlace() {
+    if (!placeEl) return;
+    const span = Math.min(pz.cipher.length, 20);
+    const max = span - CRIB.length;
+    const clash = (k) => [...CRIB].some((c, i) => pz.cipher[k + i] === c);
+    const possible = Array.from({ length: max + 1 }, (_, k) => k).filter((k) => !clash(k));
+    const row1 = h('div.place-row', ...[...pz.cipher.slice(0, span)].map((c, i) => h('span.pl-c', { class: i >= slide && i < slide + CRIB.length ? 'under' : '' }, c)));
+    const row2 = h('div.place-row', ...Array.from({ length: span }, (_, i) => {
+      const k = i - slide;
+      if (k < 0 || k >= CRIB.length) return h('span.pl-c.empty', '');
+      return h('span.pl-c.crib', { class: pz.cipher[i] === CRIB[k] ? 'clash' : '' }, CRIB[k]);
+    }));
+    const bad = clash(slide);
+    placeEl.replaceChildren(
+      h('div.panel-head', h('span.eyebrow', 'Place the crib'), h('span.small.mute', `${possible.length} of ${max + 1} places possible`)),
+      h('div.place-scroll', row1, row2),
+      h('div.ctrl-row.place-ctrl',
+        h('button.round-btn', { type: 'button', 'aria-label': 'Slide the crib left', onclick: () => { slide = Math.max(0, slide - 1); haptic(4); renderPlace(); } }, icon('left')),
+        h('span.small', { class: bad ? 'bad' : 'good' }, bad ? `Impossible: a letter would encipher to itself.` : at === slide ? `Placed at letter ${slide + 1}.` : `Possible at letter ${slide + 1}.`),
+        h('button.round-btn', { type: 'button', 'aria-label': 'Slide the crib right', onclick: () => { slide = Math.min(max, slide + 1); haptic(4); renderPlace(); } }, icon('right'))),
+      h('button.btn.wide', { type: 'button', disabled: bad || at === slide || null, class: bad || at === slide ? '' : 'primary', onclick: () => { at = slide; api.event('place'); api.save({ order, start, at }); render(); } }, at === slide ? 'Crib placed here' : 'Place the crib here'),
+    );
   }
 
   function renderRotors() {
@@ -127,9 +172,11 @@ export function mount(root, pz, api, saved) {
 
   function sweepRight() {
     const counts = [];
+    const m = machine();
+    const tg = target();
     for (let r = 0; r < 26; r++) {
-      const out = machine().run(CRIB, [start[0], start[1], r]).out;
-      counts.push([...out].filter((c, i) => c === pz.cipher[i]).length);
+      const out = cribAtPos(m, [start[0], start[1], r], at);
+      counts.push([...out].filter((c, i) => c === tg[i]).length);
     }
     return counts;
   }
@@ -146,22 +193,24 @@ export function mount(root, pz, api, saved) {
     if (pz.grade === 2) {
       toolEl.append(
         h('div.panel-head.tight', h('span.eyebrow', 'Wheel order'), h('span.small.mute', 'From a captured key sheet, smudged')),
-        h('div.chips', ...pz.candidates.map((o) => h('button.chip', { type: 'button', class: o.join() === order.join() ? 'on' : '', onclick: () => { order = o; api.save({ order, start }); render(); } }, o.join(' · ')))),
-        h('button.btn.primary.wide', { type: 'button', onclick: runBombe, disabled: busy || null }, busy ? 'The bombe is running…' : 'Run the bombe on this order'),
+        h('div.chips', ...pz.candidates.map((o) => h('button.chip', { type: 'button', class: o.join() === order.join() ? 'on' : '', onclick: () => { order = o; api.save({ order, start, at }); render(); } }, o.join(' · ')))),
+        h('button.btn.primary.wide', { type: 'button', onclick: runBombe, disabled: busy || at == null || null }, busy ? 'The bombe is running…' : at == null ? 'Place the crib first' : 'Run the bombe on this order'),
         h('div.bombe-out'));
     }
   }
 
   async function runBombe() {
-    if (busy) return;
+    if (busy || at == null) return;
     busy = true; renderTools();
+    api.event('bombe');
     const out = toolEl.querySelector('.bombe-out');
     const drums = h('div.drums', ...[0, 1, 2].map(() => h('span.drum', 'A')));
-    out.replaceChildren(drums);
+    out.replaceChildren(drums, h('p.small.mute.center', `Testing 17,576 positions on ${order.join(' · ')}…`));
     const m = machine();
+    const tg = target();
     const stops = [];
     for (let a = 0; a < 26; a++) for (let b = 0; b < 26; b++) for (let c = 0; c < 26; c++) {
-      if (m.run(CRIB, [a, b, c]).out === pz.cipher.slice(0, 6)) stops.push([a, b, c]);
+      if (cribAtPos(m, [a, b, c], at) === tg) stops.push([a, b, c]);
     }
     const t0 = performance.now();
     const dur = reduceMotion() ? 200 : 2200;
@@ -169,7 +218,7 @@ export function mount(root, pz, api, saved) {
       const tick = () => {
         const p = (performance.now() - t0) / dur;
         const ds = drums.children;
-        for (let i = 0; i < 3; i++) ds[i].textContent = A[Math.floor((p * [3, 26 * 2, 26 * 26 / 8][i] * 26)) % 26];
+        for (let i = 0; i < 3; i++) ds[i].textContent = A[Math.floor(p * [3, 52, 84.5][i] * 26) % 26];
         if (p < 1) requestAnimationFrame(tick); else res();
       };
       tick();
@@ -178,12 +227,13 @@ export function mount(root, pz, api, saved) {
     renderTools();
     const box = toolEl.querySelector('.bombe-out');
     box.replaceChildren(stops.length
-      ? h('div.stops', h('p.small', `${stops.length === 1 ? 'One stop' : `${stops.length} stops`} on ${order.join(' · ')}.`), ...stops.map((s) => h('button.chip.stop', { type: 'button', onclick: () => { start = s; api.save({ order, start }); render(); } }, `Stop: ${s.map((v) => A[v]).join(' ')}`)))
-      : h('p.small.mute', `No stops on ${order.join(' · ')}. Try another wheel order.`));
+      ? h('div.stops', h('p.small', `${stops.length === 1 ? 'One stop' : `${stops.length} stops`} on ${order.join(' · ')}. Tap to set the rotors.`), ...stops.map((s) => h('button.chip.stop', { type: 'button', onclick: () => { start = s; api.save({ order, start, at }); render(); } }, `Stop: ${s.map((v) => A[v]).join(' ')}`)))
+      : h('p.small.mute', `No stops on ${order.join(' · ')}. Try another wheel order${pz.grade === 2 ? ', or another place for the crib' : ''}.`));
     haptic(20);
   }
 
   function check(match) {
+    if (at == null) { status.textContent = 'Crib not placed'; return; }
     const plain = machine().run(pz.cipher, start).out;
     if (match === 6 && plain === pz.plain && order.join() === pz.order.join() && !done) {
       done = true; status.textContent = `Day key: ${start.map((v) => A[v]).join(' ')}`;
@@ -196,6 +246,7 @@ export function mount(root, pz, api, saved) {
 
   function render() {
     renderRotors();
+    renderPlace();
     const match = renderCrib();
     renderTools();
     renderTape();
@@ -206,13 +257,14 @@ export function mount(root, pz, api, saved) {
 
   return {
     hint(n) {
-      if (n === 0) return 'At the right setting all six crib letters line up at once. One wrong rotor scrambles every letter, so a near miss looks no better than a far one.';
-      const i = [2, 1, 0].find((k) => !pz.known[k] && start[k] !== pz.start[k]);
+      if (placing && at !== pz.cribAt) { at = pz.cribAt; slide = at; api.save({ order, start, at }); render(); return `The weather starts at letter ${at + 1}.`; }
+      if (n === 0 && !placing) return 'At the right setting all six crib letters line up at once. One wrong rotor scrambles every letter, so a near miss looks no better than a far one.';
       if (pz.candidates && order.join() !== pz.order.join()) { order = pz.order; render(); return `The wheel order is ${pz.order.join(' · ')}.`; }
+      const i = [2, 1, 0].find((k) => !pz.known[k] && start[k] !== pz.start[k]);
       if (i == null) return 'The rotors are right.';
-      start = start.slice(); start[i] = pz.start[i]; api.save({ order, start }); render();
+      start = start.slice(); start[i] = pz.start[i]; api.save({ order, start, at }); render();
       return `The ${['left', 'middle', 'right'][i]} rotor starts at ${A[pz.start[i]]}.`;
     },
-    reveal() { order = pz.order; start = pz.start.slice(); render(); },
+    reveal() { order = pz.order; start = pz.start.slice(); at = pz.cribAt; render(); },
   };
 }
