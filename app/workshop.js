@@ -129,8 +129,8 @@ export function workshop(root) {
       h('div.legend', h('span.lg.bar-sw', 'Your text'), h('span.lg.ref-sw', 'English')),
       bars([...A].map((l) => ({ label: l, value: c[l] / n, tone: 'plain' })), { height: 52, ref: [...A].map((l) => ({ value: EN[l] / 100 })) }),
     ];
-    if (t.length >= 30) {
-      const s = bestShift(t);
+    const s = t.length >= 30 ? bestShift(t) : 0;
+    if (s) {
       kids.push(h('div.ws-guess', h('span.small', 'If it’s a shift, the best fit is ', h('b', `${s} (A → ${A[s]})`), ': ', h('span.mono', shift(t.slice(0, 24), -s).toLowerCase())),
         h('button.btn.sm', { type: 'button', onclick: () => { st.cipher = 'caesar'; st.shift = s || 1; st.dir = -1; save(); update(); } }, 'Use it')));
     }
