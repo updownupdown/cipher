@@ -46,6 +46,7 @@ export function mount(root, pz, api, saved) {
   let view = saved?.view || pz.cols.map((_, i) => i);
   let sel = null;
   let swaps = 0;
+  let swapped = [];
   let done = false;
 
   const status = h('div.status-line', { 'aria-live': 'polite' });
@@ -65,7 +66,7 @@ export function mount(root, pz, api, saved) {
   function tap(i) {
     if (done) return;
     if (sel == null) { sel = i; haptic(); render(); return; }
-    if (sel !== i) { [view[sel], view[i]] = [view[i], view[sel]]; swaps++; api.event(swaps > 1 ? 'swap2' : 'swap'); api.save({ view }); haptic(10); }
+    if (sel !== i) { [view[sel], view[i]] = [view[i], view[sel]]; swapped = [sel, i]; swaps++; api.event(swaps > 1 ? 'swap2' : 'swap'); api.save({ view }); haptic(10); }
     sel = null;
     render(); check();
   }
@@ -80,8 +81,9 @@ export function mount(root, pz, api, saved) {
 
   function render() {
     strips.style.setProperty('--k', pz.k);
-    strips.replaceChildren(...view.map((ci, i) => h('button.ad-strip', { type: 'button', class: sel === i ? 'sel' : '', onclick: () => tap(i), 'aria-label': `Column ${i + 1}, sent ${ci + 1}${sel === i ? ', selected' : ''}` },
+    strips.replaceChildren(...view.map((ci, i) => h('button.ad-strip', { type: 'button', class: [sel === i ? 'sel' : '', swapped.includes(i) ? 'swapped' : ''].join(' '), onclick: () => tap(i), 'aria-label': `Column ${i + 1}, sent ${ci + 1}${sel === i ? ', selected' : ''}` },
       h('span.ad-head', ci + 1), ...[...pz.cols[ci]].map((c) => h('span.ad-l', c)))));
+    swapped = [];
     const t = text();
     const pairs = h('div.ad-pairs');
     for (let i = 0; i < t.length; i += 2) {

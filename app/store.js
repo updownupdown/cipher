@@ -27,7 +27,7 @@ export const store = {
   chapter(id) { return data.chapters[id] || { caseSolved: null, solves: 0, best: null, hints: 0 }; },
   isBroken(id) { return !!data.chapters[id]?.caseSolved; },
   /** Record one solved puzzle. kind: 'case' | 'practice' | 'daily'. */
-  addSolve(ch, { kind, ms, hints = 0, tier = 0, source = null, day = null }) {
+  addSolve(ch, { kind, ms, hints = 0, tier = 0, source = null, day = null, late = false }) {
     const c = (data.chapters[ch] ||= { caseSolved: null, solves: 0, best: null, hints: 0 });
     if (kind === 'case' && !c.caseSolved) c.caseSolved = Date.now();
     if (kind !== 'case') c.solves = (c.solves || 0) + 1;
@@ -35,7 +35,7 @@ export const store = {
     c.hints = (c.hints || 0) + hints;
     data.log.push({ t: Date.now(), ch, kind, ms, hints, tier, source });
     if (data.log.length > 2000) data.log = data.log.slice(-2000);
-    if (kind === 'daily' && day) data.daily[day] = { ch, ms, hints, t: Date.now() };
+    if (kind === 'daily' && day) data.daily[day] = { ch, ms, hints, t: Date.now(), ...(late ? { late: true } : {}) };
     save();
   },
   log() { return data.log.slice(); },

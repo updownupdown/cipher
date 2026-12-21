@@ -102,6 +102,7 @@ export function mount(root, pz, api, saved) {
   const order = Object.entries(cnt).sort((a, b) => b[1] - a[1]).map(([g, n]) => [+g, n]);
   let sel = saved?.sel ?? order[0][0];
   let done = false;
+  let just = null;
 
   const msg = h('div.msg-scroll.tall');
   const barsEl = h('div.bars-wrap');
@@ -131,6 +132,7 @@ export function mount(root, pz, api, saved) {
     if (done) return;
     if (v.kind !== 'null') for (const g of Object.keys(guess)) if (guess[g].kind === v.kind && guess[g].v === v.v) delete guess[g];
     guess[sel] = v;
+    just = sel;
     api.event(v.kind === 'word' ? 'word' : v.kind === 'null' ? 'null' : 'assign');
     const next = order.find(([g]) => !guess[g]);
     if (next) sel = next[0];
@@ -154,10 +156,11 @@ export function mount(root, pz, api, saved) {
   function render() {
     const words = pz.tokens.map((w) => w.map((t) => {
       const x = guess[t.g];
-      const tone = [t.g === sel ? 'sel' : '', x ? 'set' : 'blank', x?.kind === 'null' ? 'null' : '', x?.kind === 'word' ? 'word' : ''].join(' ').trim();
+      const tone = [t.g === sel ? 'sel' : '', x ? 'set' : 'blank', x?.kind === 'null' ? 'null' : '', x?.kind === 'word' ? 'word' : '', String(t.g) === String(just) ? 'pop' : ''].join(' ').trim();
       return { g: t.g, c: '', p: label(t.g), tone, onclick: () => { sel = t.g; api.event('select'); render(); }, aria: `Symbol ${t.g}${x ? `, read as ${label(t.g)}` : ''}` };
     }));
     msg.replaceChildren(pairText(words, { glyph: glyphSvg }));
+    just = null;
     barsEl.replaceChildren(
       h('div.bars-head', h('span', 'Commonest symbols'), h('span.mute', `${order.length} different`)),
       bars(order.slice(0, 14).map(([g, n]) => ({ label: String(g), html: glyphSvg(g), value: n, n: label(g).slice(0, 3), tone: g === sel ? 'on' : guess[g] ? 'set' : '' })), { height: 40, onPick: (x) => { sel = +x.label; render(); } }),
