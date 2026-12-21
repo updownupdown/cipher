@@ -77,6 +77,8 @@ export const coachSteps = [
   { text: 'A group that appears more than once is the same word every time. Fill in the rest.' },
 ];
 
+export const keyLine = (pz) => `${pz.hidden.length} groups rebuilt`;
+
 export function mount(root, pz, api, saved) {
   const chosen = { ...(saved?.chosen || {}) };
   const hidden = new Set(pz.hidden);

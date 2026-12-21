@@ -33,6 +33,8 @@ export const coachSteps = [
   { text: 'The square is the key ROYALNEWZEALANDNAVY with repeats removed, then the rest of the alphabet in order (no J). That order tells you where the missing letters belong.' },
 ];
 
+export const keyLine = (pz) => `Keyword: ${pz.keyword}`;
+
 export function mount(root, pz, api, saved) {
   const user = [...pz.sq].map((c, i) => (pz.hidden.includes(i) ? null : c));
   if (saved?.user) saved.user.forEach((c, i) => { if (pz.hidden.includes(i)) user[i] = c; });

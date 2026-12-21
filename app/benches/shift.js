@@ -33,6 +33,8 @@ export const coachSteps = [
   { text: 'Every letter moved three places. That’s the whole key.' },
 ];
 
+export const keyLine = (pz) => `Shift ${pz.key}: A becomes ${A[pz.key]}`;
+
 export function mount(root, pz, api) {
   let d = 0;
   let done = false;
@@ -69,7 +71,7 @@ export function mount(root, pz, api) {
   hubText.setAttribute('y', '6');
   svg.append(outer, inner, tick, hub, hubText);
 
-  const msg = h('div.msg-scroll');
+  const msg = h('div.msg-scroll.shift-msg');
   const keyLine = h('div.key-line');
   const wheelWrap = h('div.wheel-wrap', svg);
 

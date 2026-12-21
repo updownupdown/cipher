@@ -3,30 +3,29 @@ import { h, A, normalize, shuffle, pick } from '../util.js';
 import { plaintextFor } from '../corpus.js';
 import { keyboard, bars, pairText, haptic } from '../kit.js';
 
-// ---------- Glyphs: 12 shapes × 4 marks ----------
+// ---------- Glyphs: 16 shapes × 3 marks, drawn to stay distinct at small sizes ----------
 const BASES = [
-  '<circle cx="12" cy="12.5" r="6"/>',
-  '<path d="M12 6l6.5 12h-13z"/>',
-  '<rect x="6.5" y="7" width="11" height="11" rx="1"/>',
-  '<path d="M12 5.5l6.5 7-6.5 7-6.5-7z"/>',
-  '<path d="M12 6v13M8 19h8"/>',
-  '<path d="M6 7.5q6 15 12 0"/>',
-  '<path d="M12 6v13M5.5 12.5h13"/>',
-  '<path d="M7 7.5l10 10M17 7.5l-10 10"/>',
-  '<path d="M8.5 6v13a6.5 6.5 0 0 0 0-13"/>',
-  '<path d="M5 9l3.5 8 3.5-8 3.5 8 3.5-8"/>',
-  '<path d="M9 6v9.5a3 3 0 0 0 6 0"/>',
-  '<path d="M5.5 7h13L12 19z"/>',
+  '<circle cx="12" cy="11" r="6"/>',
+  '<path d="M12 4.5l7 12.5H5z"/>',
+  '<rect x="6" y="5" width="12" height="12" rx="1.2"/>',
+  '<path d="M12 3.5l7.5 7.5-7.5 7.5-7.5-7.5z"/>',
+  '<path d="M12 4v14M5 11h14"/>',
+  '<path d="M6 5l12 12M18 5L6 17"/>',
+  '<path d="M6 5v6a6 6 0 0 0 12 0V5"/>',
+  '<path d="M6 17v-6a6 6 0 0 1 12 0v6"/>',
+  '<path d="M8 4.5v13a6.5 6.5 0 0 0 0-13z"/>',
+  '<path d="M16 4.5v13a6.5 6.5 0 0 1 0-13z"/>',
+  '<path d="M6 5h12L6 17h12"/>',
+  '<path d="M15 4v9.5a4 4 0 0 1-8 0"/>',
+  '<path d="M12 18V4.5M7 9.5l5-5 5 5"/>',
+  '<path d="M6 4.5h12L6 17.5h12z"/>',
+  '<path d="M12 4v14M5.9 7.5l12.2 7M18.1 7.5L5.9 14.5"/>',
+  '<path d="M17 6.5a5 3 0 1 0-5 4.5 5 3 0 1 1-5 4.5"/>',
 ];
-const MARKS = [
-  '',
-  '<path d="M8 3h8"/>',
-  '<circle cx="12" cy="3" r="1.1" fill="currentColor" stroke="none"/>',
-  '<path d="M17.5 3.5l3 3"/>',
-];
+const MARKS = ['', '<circle cx="12" cy="11" r="1.9" fill="currentColor" stroke="none"/>', '<path d="M7 21.2h10"/>'];
 export const GLYPHS = [];
 for (let m = 0; m < MARKS.length; m++) for (let b = 0; b < BASES.length; b++) GLYPHS.push(BASES[b] + MARKS[m]);
-export const glyphSvg = (i) => `<svg class="glyph" viewBox="0 0 24 22" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${GLYPHS[i]}</g></svg>`;
+export const glyphSvg = (i) => `<svg class="glyph" viewBox="0 0 24 23" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${GLYPHS[i]}</g></svg>`;
 
 const CODEWORDS = ['THE', 'AND', 'OF', 'TO', 'FOR', 'WITH', 'THAT', 'YOUR', 'SEND', 'THIS', 'LETTER', 'QUEEN', 'KING', 'FRIENDS', 'BY', 'IS', 'WILL', 'BE', 'MY', 'IN', 'ARE', 'NOT'];
 const GRADE = [
@@ -84,12 +83,16 @@ export function makeCase(rng) {
   return build(rng, source, 0, ['THE', 'SEND', 'THIS', 'LETTER']);
 }
 
+export const layout = 'fill';
+
 export const coachSteps = [
   { text: 'Each symbol is a letter, a whole word, or a null that means nothing. Tap a symbol to select it.', until: 'select' },
   { text: 'A symbol standing alone between gaps is probably a whole word. Try the word chips above the keyboard.', until: 'word' },
   { text: 'Nulls are scattered at random, so they break the shapes of real words. When a symbol makes nonsense everywhere, mark it Null.', until: 'null' },
   { text: 'Now count the rest, as al-Kindi did. The commonest letter symbol is probably E.' },
 ];
+
+export const keyLine = (pz) => { const k = Object.values(pz.truth); return `${k.filter((x) => x.kind === 'letter').length} letter symbols, ${k.filter((x) => x.kind === 'word').length} code words, ${k.filter((x) => x.kind === 'null').length} nulls`; };
 
 export function mount(root, pz, api, saved) {
   const guess = { ...(saved?.guess || {}) }; // glyph → { kind, v }
@@ -113,8 +116,8 @@ export function mount(root, pz, api, saved) {
       return {};
     },
     extra: [
-      { text: 'Null', label: 'Mark as a null', span: 2, onclick: () => set({ kind: 'null' }) },
-      { text: 'Clear', icon: 'eraser', label: 'Clear this symbol', span: 2, onclick: () => { delete guess[sel]; render(); } },
+      { text: 'Null', label: 'Mark as a null', span: 1.5, onclick: () => set({ kind: 'null' }) },
+      { icon: 'eraser', label: 'Clear this symbol', span: 1.2, onclick: () => { delete guess[sel]; render(); } },
     ],
   });
 

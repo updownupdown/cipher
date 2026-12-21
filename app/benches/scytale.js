@@ -35,6 +35,8 @@ export const coachSteps = [
   { text: 'That’s it. Read the rows from top to bottom.' },
 ];
 
+export const keyLine = (pz) => `Rod: ${pz.key} letters per turn`;
+
 export function mount(root, pz, api) {
   let rod = pz.range[0] + 1;
   if (rod === pz.key) rod++;
