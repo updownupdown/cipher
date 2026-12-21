@@ -1,10 +1,11 @@
 // Cipher: break the ciphers of history, in the order history broke them.
-import { h, clear, seeded, hashStr, dayKey, addDays, fmtTime, fmtDate, plural, reduceMotion, lettersOnly, groups } from './util.js';
+import { h, clear, seeded, hashStr, dayKey, dayFromKey, addDays, fmtTime, fmtDate, plural, reduceMotion, lettersOnly, groups } from './util.js';
 import { CHAPTERS, byId, GRADES, EPILOGUE } from './chapters.js';
 import { store } from './store.js';
 import { icon, sheet, toast, coach, sparks, haptic } from './kit.js';
 import { sourceLine } from './corpus.js';
 import { EMBLEM } from './art.js';
+import { workshop } from './workshop.js';
 const emblem = (id, cls = 'emblem') => h(`span.${cls}`, { html: EMBLEM[id] || '' });
 
 const main = document.getElementById('main');
@@ -29,12 +30,14 @@ function gradesSolved(id) {
 function streak() {
   let s = 0;
   let d = dayKey();
-  if (!store.daily(d)) d = addDays(d, -1);
-  while (store.daily(d)) { s++; d = addDays(d, -1); }
+  const on = (k) => { const r = store.daily(k); return r && !r.late; };
+  if (!on(d)) d = addDays(d, -1);
+  while (on(d)) { s++; d = addDays(d, -1); }
   return s;
 }
 function bestStreak() {
-  const days = Object.keys(store.dailyAll()).sort();
+  const all = store.dailyAll();
+  const days = Object.keys(all).filter((k) => !all[k].late).sort();
   let best = 0, run = 0, prev = null;
   for (const d of days) { run = prev && addDays(prev, 1) === d ? run + 1 : 1; best = Math.max(best, run); prev = d; }
   return best;
@@ -97,6 +100,7 @@ function page(tab, ...kids) {
 tabbar.append(
   h('a.tab', { href: '#/', dataset: { tab: 'chamber' } }, icon('chamber'), h('span', 'Chamber')),
   h('a.tab', { href: '#/daily', dataset: { tab: 'daily' } }, icon('daily'), h('span', 'Daily')),
+  h('a.tab', { href: '#/workshop', dataset: { tab: 'workshop' } }, icon('workshop'), h('span', 'Workshop')),
   h('a.tab', { href: '#/record', dataset: { tab: 'record' } }, icon('record'), h('span', 'Record')),
 );
 
@@ -171,7 +175,27 @@ route(/^#\/$/, () => {
       h('span.cont-go', cur.n === 1 && !store.log().length ? 'Open the first case' : 'Open the case', icon('chev'))) : null,
     h('section.section', h('h2.eyebrow', 'The history, in order'), timeline),
   );
+  scramble(main.querySelector('.ic-text'));
 });
+
+/** Once a session, let the daily intercept's letters settle into place. */
+function scramble(el) {
+  let seen = true;
+  try { seen = !!sessionStorage.getItem('cipher-scrambled'); sessionStorage.setItem('cipher-scrambled', '1'); } catch (e) { /* private mode */ }
+  if (!el || reduceMotion() || seen) return;
+  const node = el.firstChild;
+  if (!node || node.nodeType !== 3 || node.textContent.startsWith('·')) return;
+  const final = node.textContent;
+  const t0 = performance.now();
+  const dur = 700;
+  const step = () => {
+    const p = Math.min(1, (performance.now() - t0) / dur);
+    const fixed = Math.floor(p * final.length);
+    node.textContent = [...final].map((c, i) => (i < fixed || c === ' ' ? c : String.fromCharCode(65 + Math.floor(Math.random() * 26)))).join('');
+    if (p < 1) requestAnimationFrame(step);
+  };
+  step();
+}
 
 // ---------- Chapter ----------
 route(/^#\/chapter\/(\w+)$/, (id) => {
@@ -221,6 +245,7 @@ route(/^#\/epilogue$/, () => {
 // ---------- Bench ----------
 route(/^#\/play\/(\w+)\/(case|practice)(?:\/(\d))?$/, (id, kind, gr) => playScreen({ id, kind, grade: kind === 'case' ? 0 : +gr }));
 route(/^#\/play\/daily$/, () => { const p = dailyPlan(); playScreen({ id: p.ch, kind: 'daily', grade: p.grade, seed: p.seed, day: p.day }); });
+route(/^#\/play\/daily\/(\d{4}-\d{2}-\d{2})$/, (day) => { if (day >= dayKey()) return go('#/play/daily', true); const p = dailyPlan(day); playScreen({ id: p.ch, kind: 'daily', grade: p.grade, seed: p.seed, day: p.day }); });
 
 async function playScreen({ id, kind, grade, seed, day }) {
   const c = byId[id];
@@ -250,7 +275,7 @@ async function playScreen({ id, kind, grade, seed, day }) {
   let tickT = null;
   const timeEl = h('span.timer', { 'aria-label': 'Time' }, fmtTime(elapsed));
   const hintBtn = h('button.icon-btn', { type: 'button', 'aria-label': 'Hint', onclick: doHint }, icon('hint'), h('span.hint-n'));
-  const title = kind === 'case' ? 'The case' : kind === 'daily' ? 'Today’s intercept' : `Grade ${GRADES[grade]}`;
+  const title = kind === 'case' ? 'The case' : kind === 'daily' ? (day === dayKey() ? 'Today’s intercept' : `Intercept of ${fmtDate(dayFromKey(day))}`) : `Grade ${GRADES[grade]}`;
   const back = () => (kind === 'daily' ? '#/daily' : `#/chapter/${id}`);
   const bar = h('header.bench-bar',
     h('a.icon-btn', { href: back(), 'aria-label': 'Close' }, icon('close')),
@@ -285,7 +310,7 @@ async function playScreen({ id, kind, grade, seed, day }) {
       clearInterval(tickT);
       store.setSaved(slot, null);
       const wasBroken = store.isBroken(id);
-      if (!replay) store.addSolve(id, { kind, ms, hints, tier: grade, source: pz.source?.id, day });
+      if (!replay) store.addSolve(id, { kind, ms, hints, tier: grade, source: pz.source?.id, day, late: kind === 'daily' && day !== dayKey() });
       if (pz.source?.id && !pz.source.invented) store.markUsed(id, pz.source.id);
       haptic(30);
       reveal({ c, pz, ms, hints, kind, grade, unlocked: kind === 'case' && !wasBroken ? CHAPTERS[c.n] : null, extra, day, keyLine: mod.keyLine?.(pz) });
@@ -391,7 +416,8 @@ route(/^#\/daily$/, () => {
     const k = dayKey(d);
     const r = store.daily(k);
     const future = d > today;
-    cal.append(h('span.cal-d', { class: [r ? 'on' : '', k === plan.day ? 'today' : '', future ? 'future' : ''].join(' '), title: r ? `${fmtDate(d)}: ${byId[r.ch]?.title} in ${fmtTime(r.ms)}` : fmtDate(d) }, d.getDate()));
+    const past = !future && k !== plan.day && !r;
+    cal.append(h(past ? 'a.cal-d' : 'span.cal-d', { href: past ? `#/play/daily/${k}` : null, class: [r ? (r.late ? 'on late' : 'on') : '', k === plan.day ? 'today' : '', future ? 'future' : '', past ? 'open' : ''].join(' '), title: r ? `${fmtDate(d)}: ${byId[r.ch]?.title} in ${fmtTime(r.ms)}` : fmtDate(d), 'aria-label': past ? `Play the intercept of ${fmtDate(d)}` : null }, d.getDate()));
   }
   const s = streak();
   page('daily',
@@ -401,8 +427,16 @@ route(/^#\/daily$/, () => {
       h('div.stat', h('span.stat-n', s), h('span.stat-l', s === 1 ? 'day streak' : 'day streak')),
       h('div.stat', h('span.stat-n', bestStreak()), h('span.stat-l', 'best streak')),
       h('div.stat', h('span.stat-n', Object.keys(store.dailyAll()).length), h('span.stat-l', 'dailies broken'))),
-    h('section.card.pad', h('div.head-row', h('h2.eyebrow', 'Last five weeks'), done ? h('span.small.good', 'Today: done') : h('span.small.mute', `Today: ${ch.title}`)), cal),
+    h('section.card.pad', h('div.head-row', h('h2.eyebrow', 'Last five weeks'), done ? h('span.small.good', 'Today: done') : h('span.small.mute', `Today: ${ch.title}`)), cal,
+      h('p.small.mute.cal-note', 'Tap a missed day to play it. Late solves fill the day in lightly and don’t count toward a streak.')),
   );
+});
+
+// ---------- Workshop ----------
+route(/^#\/workshop$/, () => {
+  const body = h('div.ws');
+  page('workshop', h('header.page-head', h('h1.title', 'Workshop'), h('p.lede', 'Encipher your own messages with any of the chapters’ ciphers, or paste a ciphertext and study it.')), body);
+  workshop(body);
 });
 
 // ---------- Record ----------
@@ -430,9 +464,11 @@ route(/^#\/record$/, () => {
       h('div.stat', h('span.stat-n', `${brokenCount()}/${CHAPTERS.length}`), h('span.stat-l', 'chapters broken')),
       h('div.stat', h('span.stat-n', solves), h('span.stat-l', 'intercepts')),
       h('div.stat', h('span.stat-n', fmtTime(total)), h('span.stat-l', 'at the bench'))),
+    h('section.section', h('div.head-row.sec-head', h('h2.eyebrow', 'Seals'), h('span.small.mute', `${sealCount()} of ${CHAPTERS.length * 5}`)), sealGrid()),
     h('section.section', h('h2.eyebrow', 'Chapters'), h('div.card.list', ...rows)),
     recent.length ? h('section.section', h('h2.eyebrow', 'Recent'), h('ul.card.list.recents', ...recent)) : null,
     h('section.section', h('h2.eyebrow', 'Settings'), h('div.card.list',
+      themeRow(),
       toggle('haptics', 'Vibration', 'A light tap on key presses and solves', true),
       toggle('timer', 'Show the timer', 'Times are recorded either way', true),
       toggle('openAll', 'Open every chapter', 'Skip ahead without breaking the cases in order', false))),
@@ -447,6 +483,32 @@ route(/^#\/record$/, () => {
       h('p.small.mute', 'Fonts: Outfit and IBM Plex Mono, under the SIL Open Font License. Works offline once installed.'))),
   );
 });
+
+const SEALS = ['Case', 'I', 'II', 'III', 'Clean'];
+function seals(id) {
+  const g = gradesSolved(id);
+  const clean = store.log().some((e) => e.ch === id && e.kind === 'practice' && e.tier === 2 && !e.hints);
+  return [store.isBroken(id), g.has(0), g.has(1), g.has(2), clean];
+}
+const sealCount = () => CHAPTERS.reduce((n, c) => n + seals(c.id).filter(Boolean).length, 0);
+function sealGrid() {
+  return h('div.card.pad.seals',
+    h('div.seal-row.head', h('span'), ...SEALS.map((x) => h('span.seal-h', x))),
+    ...CHAPTERS.map((c) => h('div.seal-row', h('span.seal-ch', emblem(c.id, 'seal-emb'), h('span', c.title)), ...seals(c.id).map((on, i) => h('span.seal', { class: on ? 'on' : '', 'aria-label': `${c.title}: ${SEALS[i]} ${on ? 'earned' : 'not yet'}` }, on ? icon('check') : '')))),
+    h('p.small.mute', 'Case: broken the historical case. I, II, III: solved a fresh intercept at that grade. Clean: grade III with no hints.'));
+}
+function applyTheme() {
+  const t = store.pref('theme', 'system');
+  document.documentElement.dataset.theme = t;
+  const dark = t === 'dark' || (t === 'system' && window.matchMedia?.('(prefers-color-scheme: dark)').matches);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#151413' : '#F4F2ED');
+}
+window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change', applyTheme);
+function themeRow() {
+  const cur = store.pref('theme', 'system');
+  const seg = h('div.seg.small.theme-seg', ...[['system', 'Auto'], ['light', 'Light'], ['dark', 'Dark']].map(([v, l]) => h('button.seg-btn', { type: 'button', 'aria-selected': cur === v ? 'true' : 'false', onclick: () => { store.setPref('theme', v); applyTheme(); render(); } }, l)));
+  return h('div.set-row', h('span.set-body', h('span.set-t', 'Appearance'), h('span.set-s', 'Auto follows your phone')), seg);
+}
 
 function exportData() {
   const blob = new Blob([store.exportJSON()], { type: 'application/json' });
@@ -468,6 +530,7 @@ function resetData() {
 }
 
 // ---------- Start ----------
+applyTheme();
 render();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('./sw.js').catch(() => {});
 export { lettersOnly };

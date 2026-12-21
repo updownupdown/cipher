@@ -65,6 +65,7 @@ export function mount(root, pz, api, saved) {
   let tape = '';
   let done = false;
   let busy = false;
+  let moved = null;
 
   const status = h('div.status-line', { 'aria-live': 'polite' });
   const cribCard = h('section.panel.crib');
@@ -109,6 +110,7 @@ export function mount(root, pz, api, saved) {
 
   function setRotor(i, v) {
     if (pz.known[i] || done || busy) return;
+    moved = { i, dir: v > start[i] ? 'fwd' : 'back' };
     start = start.slice(); start[i] = mod(v, 26);
     haptic(5); api.event('turn'); api.save({ order, start, at });
     render();
@@ -165,7 +167,7 @@ export function mount(root, pz, api, saved) {
     rotorsEl.replaceChildren(...start.map((v, i) => h('div.rotor', { class: pz.known[i] ? 'known' : '' },
       h('span.rotor-name', `${['Left', 'Middle', 'Right'][i]} · ${order[i]}`),
       h('button.rb', { type: 'button', disabled: pz.known[i] || null, 'aria-label': `${['Left', 'Middle', 'Right'][i]} rotor back one`, onclick: () => setRotor(i, start[i] - 1) }, icon('up')),
-      h('div.window', h('span.w-prev', A[mod(v - 1, 26)]), h('span.w-cur', A[v]), h('span.w-next', A[mod(v + 1, 26)])),
+      h('div.window', { class: moved && moved.i === i ? `tick-${moved.dir}` : '' }, h('span.w-prev', A[mod(v - 1, 26)]), h('span.w-cur', A[v]), h('span.w-next', A[mod(v + 1, 26)])),
       h('button.rb', { type: 'button', disabled: pz.known[i] || null, 'aria-label': `${['Left', 'Middle', 'Right'][i]} rotor forward one`, onclick: () => setRotor(i, start[i] + 1) }, icon('down')),
       pz.known[i] ? h('span.rotor-lock', icon('lock'), 'known') : h('span.rotor-lock.free', 'find it'))));
   }
@@ -246,6 +248,7 @@ export function mount(root, pz, api, saved) {
 
   function render() {
     renderRotors();
+    moved = null;
     renderPlace();
     const match = renderCrib();
     renderTools();

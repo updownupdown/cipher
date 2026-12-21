@@ -58,6 +58,7 @@ export function mount(root, pz, api, saved) {
   let done = false;
   const cWords = pz.cipherDisplay.split(' ').map((w) => w.replace(/[^A-Z]/g, ''));
   let selWord = null;
+  let just = new Set();
   const spaced = pz.cipherDisplay.includes(' ') && pz.grade < 2;
 
   const msg = h('div.msg-scroll.tall');
@@ -91,6 +92,7 @@ export function mount(root, pz, api, saved) {
       for (const k of Object.keys(guess)) if (guess[k] === p && k !== c && !locked.has(k)) delete guess[k];
       guess[c] = p;
     }
+    just = new Set(cw);
     haptic(10); api.event('assign'); api.event('five');
     render(); check();
   }
@@ -101,6 +103,7 @@ export function mount(root, pz, api, saved) {
     for (const c of Object.keys(guess)) if (guess[c] === l && !locked.has(c)) delete guess[c];
     if (Object.values(guess).includes(l)) { status.textContent = `${l} is already given.`; return; }
     guess[sel] = l;
+    just = new Set([sel]);
     api.event('assign');
     if (Object.keys(guess).length - locked.size >= 3) api.event('five');
     // Move on to the commonest letter still blank.
@@ -125,10 +128,11 @@ export function mount(root, pz, api, saved) {
     const words = pz.cipherDisplay.split(' ').map((w, wi) => [...w].map((c) => {
       if (!/[A-Z]/.test(c)) return { c, p: c, tone: 'punct' };
       const g = guess[c];
-      const tone = [c === sel ? 'sel' : '', wi === selWord ? 'inword' : '', g ? 'set' : 'blank', locked.has(c) ? 'given' : ''].join(' ').trim();
+      const tone = [c === sel ? 'sel' : '', wi === selWord ? 'inword' : '', g ? 'set' : 'blank', locked.has(c) ? 'given' : '', just.has(c) ? 'pop' : ''].join(' ').trim();
       return { c, p: g || '', tone, onclick: () => selectLetter(c, wi), aria: `Cipher ${c}${g ? `, read as ${g}` : ''}` };
     }));
     msg.replaceChildren(pairText(words));
+    just = new Set();
     const top = order.slice(0, 14);
     barsEl.replaceChildren(
       h('div.bars-head', h('span', 'Commonest in this message'), h('span.mute', `English: ${EN_ORDER.slice(0, 8).split('').join(' ')}`)),

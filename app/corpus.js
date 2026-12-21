@@ -38,6 +38,14 @@ export const PASSAGES = [
   { id: 'whitman-captain', by: 'Walt Whitman', work: 'O Captain! My Captain!', year: 1865, text: 'O Captain! my Captain! our fearful trip is done, the ship has weathered every rack, the prize we sought is won.' },
   { id: 'stevenson-treasure', by: 'Robert Louis Stevenson', work: 'Treasure Island', year: 1883, text: "Fifteen men on the dead man's chest, yo-ho-ho, and a bottle of rum!" },
   { id: 'shelley-frankenstein', by: 'Mary Shelley', work: 'Frankenstein', year: 1818, text: 'You will rejoice to hear that no disaster has accompanied the commencement of an enterprise which you have regarded with such evil forebodings.' },
+  { id: 'shakespeare-sonnet18', by: 'William Shakespeare', work: 'Sonnet 18', year: 1609, text: "Shall I compare thee to a summer's day? Thou art more lovely and more temperate: rough winds do shake the darling buds of May, and summer's lease hath all too short a date." },
+  { id: 'shakespeare-tempest', by: 'William Shakespeare', work: 'The Tempest', year: 1611, text: 'We are such stuff as dreams are made on, and our little life is rounded with a sleep.' },
+  { id: 'dickens-bleak', by: 'Charles Dickens', work: 'Bleak House', year: 1853, text: "London. Michaelmas term lately over, and the Lord Chancellor sitting in Lincoln's Inn Hall. Implacable November weather." },
+  { id: 'doyle-observe', by: 'Arthur Conan Doyle', work: 'A Scandal in Bohemia', year: 1891, text: 'You see, but you do not observe. The distinction is clear.' },
+  { id: 'lincoln-malice', by: 'Abraham Lincoln', work: 'Second Inaugural Address', year: 1865, text: 'With malice toward none, with charity for all, with firmness in the right as God gives us to see the right, let us strive on to finish the work we are in.' },
+  { id: 'poe-telltale', by: 'Edgar Allan Poe', work: 'The Tell-Tale Heart', year: 1843, text: 'True! nervous, very, very dreadfully nervous I had been and am; but why will you say that I am mad?' },
+  { id: 'carroll-king', by: 'Lewis Carroll', work: "Alice's Adventures in Wonderland", year: 1865, text: 'Begin at the beginning, the King said, very gravely, and go on till you come to the end: then stop.' },
+  { id: 'wilde-truth', by: 'Oscar Wilde', work: 'The Importance of Being Earnest', year: 1895, text: 'The truth is rarely pure and never simple.' },
 ];
 export const passageById = Object.fromEntries(PASSAGES.map((p) => [p.id, p]));
 
