@@ -3,6 +3,7 @@ import { h, lettersOnly, shuffle, pick } from '../util.js';
 import { ADFGVX, randomCheckerboard, adfgvxFractionate, adfgvxPair, keyOrder, columnar } from '../crypto.js';
 import { plaintextFor } from '../corpus.js';
 import { haptic } from '../kit.js';
+import { sfx } from '../sound.js';
 
 const KEYS = {
   4: ['GOLD', 'WIND', 'MARS', 'FROG', 'HELM', 'CODE'],
@@ -65,8 +66,8 @@ export function mount(root, pz, api, saved) {
 
   function tap(i) {
     if (done) return;
-    if (sel == null) { sel = i; haptic(); render(); return; }
-    if (sel !== i) { [view[sel], view[i]] = [view[i], view[sel]]; swapped = [sel, i]; swaps++; api.event(swaps > 1 ? 'swap2' : 'swap'); api.save({ view }); haptic(10); }
+    if (sel == null) { sel = i; haptic(); sfx('tick'); render(); return; }
+    if (sel !== i) { [view[sel], view[i]] = [view[i], view[sel]]; swapped = [sel, i]; swaps++; api.event(swaps > 1 ? 'swap2' : 'swap'); api.save({ view }); haptic(10); sfx('wood'); }
     sel = null;
     render(); check();
   }
@@ -95,7 +96,19 @@ export function mount(root, pz, api, saved) {
   }
   render(); check();
 
+  function nudge() {
+    const right = pz.cols.map((_, pos) => pz.order.indexOf(pos)); // the column that belongs in each place
+    for (let p = 0; p < pz.k; p += 2) {
+      const [a, b] = [right[p], right[p + 1]];
+      const at = view.indexOf(a);
+      if (at % 2 === 0 && view[at + 1] === b) continue;
+      return `Columns ${a + 1} and ${b + 1} belong side by side. Try them in both orders, and see which way round gives everyday letters instead of digits and rare ones.`;
+    }
+    return view.every((c, i) => c === right[i]) ? 'The order is right.' : 'Every pair of columns is right. Now move whole pairs around until the letters spell words.';
+  }
+
   return {
+    nudge,
     hint() {
       const i = view.findIndex((ci, pos) => ci !== pz.order.indexOf(pos));
       if (i < 0) return 'The order is right.';

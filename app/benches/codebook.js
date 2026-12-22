@@ -1,6 +1,7 @@
 // Room 40: rebuild missing groups of a one-part code from context and alphabetical order.
 import { h, pick, shuffle, randInt } from '../util.js';
 import { sheet, haptic } from '../kit.js';
+import { sfx } from '../sound.js';
 
 const CASE_TEXT = 'We intend to begin on the first of February unrestricted submarine warfare. We shall endeavor in spite of this to keep the United States of America neutral. In the event of this not succeeding, we make Mexico a proposal of alliance on the following basis: make war together, make peace together, generous financial support and an understanding on our part that Mexico is to reconquer the lost territory in Texas, New Mexico, and Arizona.';
 
@@ -124,7 +125,7 @@ export function mount(root, pz, api, saved) {
         h('div.cb-b.mid', h('span.mono', num), h('span', '?')),
         h('div.cb-b', h('span.mono', hi ? hi[1] : '—'), h('span', hi ? hi[0].toLowerCase() : 'end of book'))),
       times > 1 ? h('p.small.mute', `This group appears ${times} times in the telegram.`) : null,
-      h('div.cb-opts', ...opts.map((o) => h('button.btn.opt', { type: 'button', class: chosen[word] === o ? 'on' : '', onclick: () => { chosen[word] = o; haptic(); api.event('choose'); api.save({ chosen }); s.close(); render(); check(); } }, o.toLowerCase()))),
+      h('div.cb-opts', ...opts.map((o) => h('button.btn.opt', { type: 'button', class: chosen[word] === o ? 'on' : '', onclick: () => { chosen[word] = o; haptic(); sfx('key'); api.event('choose'); api.save({ chosen }); s.close(); render(); check(); } }, o.toLowerCase()))),
     ), { label: `Group ${num}` });
   }
 
@@ -145,7 +146,19 @@ export function mount(root, pz, api, saved) {
   }
   render(); check();
 
+  function nudge() {
+    const wrong = pz.hidden.filter((w) => chosen[w] && chosen[w] !== w);
+    if (wrong.length) return `${wrong.length === 1 ? 'One word doesn’t' : `${wrong.length} words don’t`} belong. Read the telegram aloud, and check that each word falls between its neighbours in the book.`;
+    const times = (w) => pz.msg.filter((x) => x === w).length;
+    const target = pz.hidden.filter((w) => !chosen[w]).sort((a, b) => times(b) - times(a))[0];
+    if (!target) return 'Every group is filled.';
+    const at = pz.msg.indexOf(target);
+    const say = (w) => (w == null ? '' : hidden.has(w) ? (chosen[w] || '…').toLowerCase() : w.toLowerCase());
+    return `Try group ${pz.book[target]}. It reads “${[say(pz.msg[at - 2]), say(pz.msg[at - 1]), `____ (${target.length} letters)`, say(pz.msg[at + 1])].filter(Boolean).join(' ')}”${times(target) > 1 ? `, and it appears ${times(target)} times` : ''}.`;
+  }
+
   return {
+    nudge,
     hint() {
       const target = pz.hidden.find((w) => chosen[w] && chosen[w] !== w) || pz.hidden.find((w) => !chosen[w]);
       if (!target) return 'Nothing left to hint.';

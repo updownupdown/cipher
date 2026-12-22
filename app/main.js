@@ -3,10 +3,17 @@ import { h, clear, seeded, hashStr, dayKey, dayFromKey, addDays, fmtTime, fmtDat
 import { CHAPTERS, byId, GRADES, EPILOGUE } from './chapters.js';
 import { store } from './store.js';
 import { icon, sheet, toast, coach, sparks, haptic } from './kit.js';
+import { sfx } from './sound.js';
+import { SCENE } from './scenes.js';
+import { DEBRIEF, rankFor } from './debrief.js';
 import { sourceLine } from './corpus.js';
 import { EMBLEM } from './art.js';
 import { workshop } from './workshop.js';
 const emblem = (id, cls = 'emblem') => h(`span.${cls}`, { html: EMBLEM[id] || '' });
+
+const sceneArt = (id, cls = '') => h('div.scene', { class: cls, html: SCENE[id]?.svg || '' });
+/** Colour the whole page for a chapter's era; null goes back to the house oxblood. */
+const setEra = (id) => { if (id) document.documentElement.dataset.era = id; else delete document.documentElement.dataset.era; };
 
 const main = document.getElementById('main');
 const tabbar = document.getElementById('tabbar');
@@ -89,6 +96,7 @@ function setTab(name) {
   for (const b of tabbar.querySelectorAll('a')) b.setAttribute('aria-current', b.dataset.tab === name ? 'page' : 'false');
 }
 function page(tab, ...kids) {
+  setEra(null);
   benchRoot.hidden = true; clear(benchRoot);
   main.hidden = false;
   setTab(tab);
@@ -165,15 +173,16 @@ route(/^#\/$/, () => {
   timeline.append(h('li', h(epi ? 'a.tl-row' : 'div.tl-row', epi ? { href: '#/epilogue' } : { class: 'dim' }, h('span.tl-dot', { class: epi ? 'done' : 'locked' }), h('span.tl-body', h('span.tl-top', h('span.tl-year', EPILOGUE.year)), h('span.tl-title', 'Epilogue: ' + EPILOGUE.title), h('span.tl-sub', epi ? 'Public keys' : 'After the last chapter')), epi ? icon('chev', 'ic chev') : null)));
 
   page('chamber',
-    h('header.page-head', h('div.head-row', h('div.brand', icon('lock'), h('span', 'Cipher')), h('span.small.mute', `${brokenCount()} of ${total} broken`))),
+    h('header.page-head', h('div.head-row', h('div.brand', icon('lock'), h('span', 'Cipher')), h('a.rank-chip', { href: '#/record' }, rankFor(sealCount()).name)), rankBar()),
+    updateReady ? updateCard() : null,
     dailyCard(),
-    cur ? h('a.continue', { href: `#/chapter/${cur.id}` },
-      emblem(cur.id, 'cont-emblem'),
+    cur ? h('a.continue', { href: `#/chapter/${cur.id}`, dataset: { era: cur.id } },
+      sceneArt(cur.id),
       h('span.eyebrow.accent', store.isBroken(cur.id) ? 'Continue' : cur.n === 1 ? 'Start here' : 'Next case'),
       h('span.cont-title', cur.title),
       h('span.cont-sub', `${cur.year} · ${cur.place} · ${cur.short}`),
       h('span.cont-go', cur.n === 1 && !store.log().length ? 'Open the first case' : 'Open the case', icon('chev'))) : null,
-    h('section.section', h('h2.eyebrow', 'The history, in order'), timeline),
+    h('section.section', h('div.head-row.sec-head', h('h2.eyebrow', 'The history, in order'), h('span.small.mute', `${brokenCount()} of ${total} broken`)), timeline),
   );
   scramble(main.querySelector('.ic-text'));
 });
@@ -218,8 +227,9 @@ route(/^#\/chapter\/(\w+)$/, (id) => {
     }),
     st.best != null ? h('p.small.mute', icon('clock', 'ic inline'), ` Best clean solve: ${fmtTime(st.best)}`) : null) : null;
 
+  const score = store.debrief(id);
   page(null,
-    h('header.page-head', h('a.back', { href: '#/' }, icon('back'), 'Chamber')),
+    h('header.scene-head', sceneArt(id), h('a.back.on-scene', { href: '#/' }, icon('back'), 'Chamber'), h('span.scene-cap', SCENE[id].caption)),
     h('div.ch-hero', h('div.ch-hero-t', h('span.eyebrow.accent', `Chapter ${c.n} · ${c.year} · ${c.place}`), h('h1.title', c.title)), emblem(c.id, 'hero-emblem')),
     h('div.story', ...c.story.map((p) => h('p', p))),
     h('section.card.tool-card', h('span.eyebrow', 'Your tool'), h('h2.card-title', c.tool), h('p.small', c.toolText)),
@@ -229,10 +239,66 @@ route(/^#\/chapter\/(\w+)$/, (id) => {
       h('a.btn.wide', { href: `#/play/${id}/case`, class: broken ? '' : 'primary' }, broken ? 'Read it again' : store.saved(`${id}:case`) ? 'Resume the case' : 'Open the case')),
     practice,
     broken ? h('section.after', h('span.eyebrow', 'What happened next'), h('p', c.after)) : null,
+    broken ? h('a.next-ch.debrief-link', { href: `#/debrief/${id}` }, h('span.small.mute', score ? `Debrief · best ${score} of 3` : 'Debrief · three questions'), h('span.next-t', score === 3 ? 'All answered. Go again?' : 'What did you learn?'), icon('chev')) : null,
     broken && next ? h('a.next-ch', { href: `#/chapter/${next.id}` }, h('span.small.mute', `Chapter ${next.n} · ${next.year}`), h('span.next-t', next.title), icon('chev')) : null,
     broken && !next ? h('a.next-ch', { href: '#/epilogue' }, h('span.small.mute', 'Epilogue'), h('span.next-t', EPILOGUE.title), icon('chev')) : null,
   );
+  setEra(id);
 });
+
+// ---------- Debrief ----------
+/** One question. Calls done(right) once it's answered; the explanation stays on screen. */
+function question(item, done) {
+  const opts = item.o.map((t, i) => ({ t, right: i === 0 })).sort(() => Math.random() - 0.5);
+  const why = h('p.q-why', { 'aria-live': 'polite' });
+  const btns = opts.map((o) => h('button.btn.q-opt', { type: 'button', onclick: () => {
+    btns.forEach((b, i) => { b.disabled = true; if (opts[i].right) b.classList.add('right'); });
+    if (!o.right) btns[opts.indexOf(o)].classList.add('miss');
+    haptic(o.right ? 12 : 25); sfx(o.right ? 'right' : 'wrong');
+    why.append(h('b', o.right ? 'Right. ' : 'Not quite. '), item.why);
+    done(o.right);
+  } }, o.t));
+  return h('div.q', h('p.q-text', item.q), h('div.q-opts', ...btns), why);
+}
+
+route(/^#\/debrief\/(\w+)$/, (id) => {
+  const c = byId[id];
+  if (!c || !DEBRIEF[id] || !(store.isBroken(id) || store.pref('openAll', false))) return go('#/', true);
+  const qs = DEBRIEF[id];
+  let i = 0, right = 0;
+  const pips = h('div.q-pips', ...qs.map(() => h('i')));
+  const stage = h('div.q-stage');
+  const show = () => {
+    const next = h('button.btn.primary.wide', { type: 'button', hidden: true, onclick: () => { i++; if (i < qs.length) show(); else finish(); } }, i < qs.length - 1 ? 'Next question' : 'See how you did');
+    stage.replaceChildren(question(qs[i], (ok) => { if (ok) right++; pips.children[i].className = ok ? 'on' : 'miss'; next.hidden = false; }), next);
+  };
+  const finish = () => {
+    const before = rankFor(sealCount());
+    store.setDebrief(id, right);
+    const after = rankFor(sealCount());
+    const nextCh = CHAPTERS[c.n];
+    if (right === 3) sfx('solve');
+    stage.replaceChildren(h('div.q', h('p.q-score', `${right} of 3`), h('p.q-text', right === 3 ? 'You’ve got the idea behind this one. The Debrief seal is yours.' : 'Get all three to earn the Debrief seal. The answers are in the chapter.')),
+      ...(after.i > before.i ? [promotion(after)] : []),
+      right < 3 ? h('button.btn.primary.wide', { type: 'button', onclick: () => render() }, 'Try again') : nextCh ? h('a.btn.primary.wide', { href: `#/chapter/${nextCh.id}` }, `Chapter ${nextCh.n}: ${nextCh.title}`) : null,
+      h('a.btn.wide.ghost', { href: `#/chapter/${id}` }, 'Back to the chapter'));
+  };
+  page(null,
+    h('header.scene-head.short', sceneArt(id), h('a.back.on-scene', { href: `#/chapter/${id}` }, icon('back'), 'Chapter')),
+    h('div.ch-hero', h('div', h('span.eyebrow.accent', `Debrief · ${c.title}`), h('h1.title', 'What did you learn?'))),
+    pips, stage);
+  setEra(id);
+  show();
+});
+const promotion = (r) => h('div.rv-unlock', icon('unlock'), h('span', `Promoted: ${r.name}`));
+
+/** How far to the next rank. */
+function rankBar() {
+  const n = sealCount();
+  const r = rankFor(n);
+  const pct = r.next ? Math.round((100 * (n - r.from)) / (r.next[0] - r.from)) : 100;
+  return h('div.rank', h('div.rank-track', h('i', { style: { width: `${Math.max(3, pct)}%` } })), h('span.small.mute', r.next ? `${plural(r.next[0] - n, 'seal')} to ${r.next[1]}` : 'Every seal earned'));
+}
 
 route(/^#\/epilogue$/, () => {
   page(null,
@@ -265,7 +331,7 @@ async function playScreen({ id, kind, grade, seed, day }) {
   const replay = kind === 'daily' && !!store.daily(day);
   if (replay) { toast('Today’s intercept is already broken. Here it is again.'); state = null; elapsed = 0; hints = 0; }
 
-  main.hidden = true; setTab(null);
+  main.hidden = true; setTab(null); setEra(id);
   benchRoot.hidden = false;
   clear(benchRoot);
 
@@ -310,10 +376,12 @@ async function playScreen({ id, kind, grade, seed, day }) {
       clearInterval(tickT);
       store.setSaved(slot, null);
       const wasBroken = store.isBroken(id);
+      const rankBefore = rankFor(sealCount());
       if (!replay) store.addSolve(id, { kind, ms, hints, tier: grade, source: pz.source?.id, day, late: kind === 'daily' && day !== dayKey() });
       if (pz.source?.id && !pz.source.invented) store.markUsed(id, pz.source.id);
-      haptic(30);
-      reveal({ c, pz, ms, hints, kind, grade, unlocked: kind === 'case' && !wasBroken ? CHAPTERS[c.n] : null, extra, day, keyLine: mod.keyLine?.(pz) });
+      const rankAfter = rankFor(sealCount());
+      haptic([30, 60, 60]);
+      reveal({ c, pz, ms, hints, kind, grade, unlocked: kind === 'case' && !wasBroken ? CHAPTERS[c.n] : null, promoted: rankAfter.i > rankBefore.i ? rankAfter : null, day, keyLine: mod.keyLine?.(pz) });
     },
     event(name) { coachEl?.event(name); },
     save(s) { state = s; persist(); },
@@ -327,8 +395,16 @@ async function playScreen({ id, kind, grade, seed, day }) {
   }
   function doHint() {
     if (solvedFlag || !inst?.hint) return;
-    const msg = inst.hint(hints);
-    if (msg) { hints++; updateHint(); toast(msg); persist(); }
+    const s = sheet(h('div',
+      h('span.eyebrow.accent', 'A nudge'),
+      h('p.nudge', inst.nudge?.() || c.tips[0]),
+      h('button.btn.primary.wide', { type: 'button', onclick: () => s.close() }, 'I’ll try that'),
+      h('button.btn.wide.ghost', { type: 'button', onclick: () => {
+        s.close();
+        const msg = inst.hint();
+        if (msg) { hints++; updateHint(); toast(msg); persist(); }
+      } }, 'Fill one in for me'),
+      h('p.small.mute.center', 'Nudges are free. Having one filled in counts as a hint.')), { label: 'Hint' });
   }
   function more() {
     const s = sheet(h('div.menu',
@@ -360,7 +436,7 @@ function displayText(pz) {
   if (pz.source?.translation) return t;
   return t;
 }
-function reveal({ c, pz, ms, hints, kind, grade, unlocked, gaveUp, extra, day, keyLine }) {
+function reveal({ c, pz, ms, hints, kind, grade, unlocked, promoted, gaveUp, day, keyLine }) {
   document.getElementById('toast')?.classList.remove('show');
   const text = displayText(pz);
   const textEl = h('p.rv-text');
@@ -369,8 +445,15 @@ function reveal({ c, pz, ms, hints, kind, grade, unlocked, gaveUp, extra, day, k
     : kind === 'case' && unlocked ? h('a.btn.primary.wide', { href: `#/chapter/${unlocked.id}`, onclick: () => close() }, `Chapter ${unlocked.n}: ${unlocked.title}`)
       : kind === 'case' ? h('a.btn.primary.wide', { href: `#/chapter/${c.id}`, onclick: () => close() }, 'Back to the chapter')
         : h('a.btn.primary.wide', { href: '#/daily', onclick: () => close() }, 'Done');
+  // A question from a chapter already broken, so old lessons come round again.
+  const learned = kind === 'daily' && !gaveUp ? CHAPTERS.filter((x) => store.isBroken(x.id)) : [];
+  const from = learned.length ? learned[Math.floor(Math.random() * learned.length)] : null;
+  const recall = from ? h('div.rv-recall', h('span.eyebrow', `Do you remember? · ${from.title}`), question(DEBRIEF[from.id][Math.floor(Math.random() * 3)], () => {})) : null;
+  const canShare = kind === 'daily' && !gaveUp && navigator.share;
+  const share = () => navigator.share({ text: `Cipher, ${fmtDate(dayFromKey(day))}: broke ${c.title} in ${fmtTime(ms)}${hints ? ` with ${plural(hints, 'hint')}` : ', no hints'}.\n${location.origin}${location.pathname}` }).catch(() => {});
   const box = h('div.reveal', { role: 'dialog', 'aria-modal': 'true', 'aria-label': gaveUp ? 'The answer' : 'Broken' },
     h('div.rv-card',
+      kind === 'case' ? sceneArt(c.id, 'rv-scene') : null,
       h('div.rv-top', stamp, emblem(c.id, 'rv-emblem')),
       h('span.eyebrow', `${c.title}${kind === 'daily' ? ' · Daily' : kind === 'practice' ? ` · Grade ${GRADES[grade]}` : ' · The case'}`),
       textEl,
@@ -382,9 +465,14 @@ function reveal({ c, pz, ms, hints, kind, grade, unlocked, gaveUp, extra, day, k
         h('span.rv-stat', icon('hint'), hints ? plural(hints, 'hint') : 'No hints'),
         kind === 'daily' && !gaveUp ? h('span.rv-stat', icon('flame'), `${streak()} day streak`) : null),
       kind === 'case' && !gaveUp ? h('div.rv-after', h('span.eyebrow', 'What happened next'), h('p', c.after)) : null,
+      promoted ? promotion(promoted) : null,
+      recall,
       unlocked ? h('div.rv-unlock', icon('unlock'), h('span', `Unlocked: chapter ${unlocked.n}, ${unlocked.title}`)) : null,
-      kind === 'case' && unlocked == null && !gaveUp && !CHAPTERS[c.n] ? h('div.rv-unlock', icon('unlock'), h('span', 'Every chapter broken. The epilogue is open.')) : null,
-      h('div.rv-actions', next, kind !== 'daily' ? h('a.btn.wide.ghost', { href: kind === 'case' ? '#/' : `#/chapter/${c.id}`, onclick: () => close() }, kind === 'case' ? 'Chamber' : 'Back to the chapter') : null)));
+      kind === 'case' && !gaveUp && !CHAPTERS[c.n] && brokenCount() === CHAPTERS.length ? h('div.rv-unlock', icon('unlock'), h('span', 'Every chapter broken. The epilogue is open.')) : null,
+      h('div.rv-actions', next,
+        canShare ? h('button.btn.wide', { type: 'button', onclick: share }, 'Share your time') : null,
+        kind === 'case' && !gaveUp ? h('a.btn.wide', { href: `#/debrief/${c.id}`, onclick: () => close() }, 'Debrief: three quick questions') : null,
+        kind !== 'daily' ? h('a.btn.wide.ghost', { href: kind === 'case' ? '#/' : `#/chapter/${c.id}`, onclick: () => close() }, kind === 'case' ? 'Chamber' : 'Back to the chapter') : null)));
   const scrim = h('div.scrim.reveal-scrim');
   document.body.append(scrim, box);
   const close = () => { box.remove(); scrim.remove(); };
@@ -392,11 +480,11 @@ function reveal({ c, pz, ms, hints, kind, grade, unlocked, gaveUp, extra, day, k
   // Type the plaintext out.
   if (reduceMotion()) textEl.textContent = text;
   else {
-    let i = 0;
-    const step = () => { i = Math.min(text.length, i + Math.max(1, Math.round(text.length / 60))); textEl.textContent = text.slice(0, i); if (i < text.length && box.isConnected) setTimeout(step, 16); };
+    let i = 0, ticks = 0;
+    const step = () => { i = Math.min(text.length, i + Math.max(1, Math.round(text.length / 60))); textEl.textContent = text.slice(0, i); if (++ticks % 3 === 0) sfx('type'); if (i < text.length && box.isConnected) setTimeout(step, 16); };
     setTimeout(step, 380);
   }
-  if (!gaveUp) setTimeout(() => sparks(stamp), 260);
+  if (!gaveUp) { setTimeout(() => { sparks(stamp); sfx('stamp'); }, 260); setTimeout(() => sfx('solve'), 420); }
   box.querySelector('.btn')?.focus({ preventScroll: true });
 }
 let cleanupReveal = null;
@@ -459,16 +547,17 @@ route(/^#\/record$/, () => {
     return h('label.set-row', h('span.set-body', h('span.set-t', label), h('span.set-s', sub)), h('span.switch', input, h('i')));
   };
   page('record',
-    h('header.page-head', h('h1.title', 'Record')),
+    h('header.page-head', h('h1.title', rankFor(sealCount()).name), rankBar()),
     h('div.stat-row',
       h('div.stat', h('span.stat-n', `${brokenCount()}/${CHAPTERS.length}`), h('span.stat-l', 'chapters broken')),
       h('div.stat', h('span.stat-n', solves), h('span.stat-l', 'intercepts')),
       h('div.stat', h('span.stat-n', fmtTime(total)), h('span.stat-l', 'at the bench'))),
-    h('section.section', h('div.head-row.sec-head', h('h2.eyebrow', 'Seals'), h('span.small.mute', `${sealCount()} of ${CHAPTERS.length * 5}`)), sealGrid()),
+    h('section.section', h('div.head-row.sec-head', h('h2.eyebrow', 'Seals'), h('span.small.mute', `${sealCount()} of ${CHAPTERS.length * SEALS.length}`)), sealGrid()),
     h('section.section', h('h2.eyebrow', 'Chapters'), h('div.card.list', ...rows)),
     recent.length ? h('section.section', h('h2.eyebrow', 'Recent'), h('ul.card.list.recents', ...recent)) : null,
     h('section.section', h('h2.eyebrow', 'Settings'), h('div.card.list',
       themeRow(),
+      toggle('sound', 'Sound', 'Keys, rotors and the stamp, at your media volume', true),
       toggle('haptics', 'Vibration', 'A light tap on key presses and solves', true),
       toggle('timer', 'Show the timer', 'Times are recorded either way', true),
       toggle('openAll', 'Open every chapter', 'Skip ahead without breaking the cases in order', false))),
@@ -484,18 +573,18 @@ route(/^#\/record$/, () => {
   );
 });
 
-const SEALS = ['Case', 'I', 'II', 'III', 'Clean'];
+const SEALS = ['Case', 'I', 'II', 'III', 'Clean', 'Brief'];
 function seals(id) {
   const g = gradesSolved(id);
   const clean = store.log().some((e) => e.ch === id && e.kind === 'practice' && e.tier === 2 && !e.hints);
-  return [store.isBroken(id), g.has(0), g.has(1), g.has(2), clean];
+  return [store.isBroken(id), g.has(0), g.has(1), g.has(2), clean, store.debrief(id) === 3];
 }
 const sealCount = () => CHAPTERS.reduce((n, c) => n + seals(c.id).filter(Boolean).length, 0);
 function sealGrid() {
   return h('div.card.pad.seals',
     h('div.seal-row.head', h('span'), ...SEALS.map((x) => h('span.seal-h', x))),
     ...CHAPTERS.map((c) => h('div.seal-row', h('span.seal-ch', emblem(c.id, 'seal-emb'), h('span', c.title)), ...seals(c.id).map((on, i) => h('span.seal', { class: on ? 'on' : '', 'aria-label': `${c.title}: ${SEALS[i]} ${on ? 'earned' : 'not yet'}` }, on ? icon('check') : '')))),
-    h('p.small.mute', 'Case: broken the historical case. I, II, III: solved a fresh intercept at that grade. Clean: grade III with no hints.'));
+    h('p.small.mute', 'Case: broken the historical case. I, II, III: solved a fresh intercept at that grade. Clean: grade III with no hints. Brief: all three debrief questions right.'));
 }
 function applyTheme() {
   const t = store.pref('theme', 'system');
@@ -530,7 +619,26 @@ function resetData() {
 }
 
 // ---------- Start ----------
+// The app opens from its own cache. A new version downloads in the background and waits until the reader takes it.
+let updateReady = null;
+function updateCard() {
+  return h('button.update', { type: 'button', onclick: () => {
+    navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true });
+    updateReady.postMessage('take-over');
+  } }, h('span', 'A new version of Cipher is ready'), h('b', 'Update'));
+}
+function watchForUpdates(reg) {
+  const ready = () => {
+    if (!reg.waiting || !navigator.serviceWorker.controller) return;
+    updateReady = reg.waiting;
+    if (['', '#/'].includes(location.hash)) render();
+  };
+  ready();
+  reg.addEventListener('updatefound', () => { const w = reg.installing; w?.addEventListener('statechange', () => { if (w.state === 'installed') ready(); }); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
+}
+
 applyTheme();
 render();
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('./sw.js').catch(() => {});
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('./sw.js').then(watchForUpdates).catch(() => {});
 export { lettersOnly };
