@@ -719,6 +719,7 @@ button.pcell:active { background: var(--sunk); }
   [data-era][data-era='kindi'] { --ox: light-dark(#17607A, #7CC3D8); }
   [data-era][data-era='babington'] { --ox: light-dark(#702B58, #E09AC4); }
   [data-era][data-era='vigenere'] { --ox: light-dark(#2C4A80, #98B6EA); }
+  [data-era][data-era='greatcipher'] { --ox: light-dark(#6B4A86, #C3A3DC); }
   [data-era][data-era='playfair'] { --ox: light-dark(#4B5A1B, #BECA7C); }
   [data-era][data-era='zimmermann'] { --ox: light-dark(#80500F, #E3B46A); }
   [data-era][data-era='adfgvx'] { --ox: light-dark(#4C4984, #B3B1E8); }
@@ -911,3 +912,66 @@ button.pcell:active { background: var(--sunk); }
 .pk-primes .chip { min-width: 52px; height: 42px; font-family: var(--mono); font-size: 15px; }
 .pk-primes .chip.used { text-decoration: line-through; }
 .pk-unlock { margin-top: 12px; }
+
+/* ---------- The Great Cipher ---------- */
+.try-groups .hot { background: var(--ox); color: var(--on-ox); }
+.syl { display: flex; flex-wrap: wrap; gap: 6px 3px; align-content: flex-start; overflow-y: auto; }
+.sy { min-width: 46px; padding: 5px 5px 4px; display: grid; justify-items: center; gap: 1px; border: 1px solid transparent; border-radius: 8px; background: none; color: var(--ink); }
+.sy b { font-size: 17px; font-weight: 500; line-height: 22px; }
+.sy i { font: 400 13.5px/18px var(--mono); color: var(--mute); }
+.sy.mine { background: var(--sunk); }
+.sy.mine b { color: var(--ox); }
+.sy.blank b { color: var(--faint); }
+.sy.rep i { text-decoration: underline 2px var(--ox); text-underline-offset: 3px; }
+.sy.sel { background: var(--ox-l); border-color: var(--ox); }
+.sy.struck b { text-decoration: line-through; opacity: .55; }
+.sy.joined { background: var(--ok-l); } .sy.joined b { color: var(--ok); }
+.syl-tray { display: flex; flex-wrap: wrap; gap: 6px; max-height: 34dvh; overflow-y: auto; }
+.syl-key { min-width: 48px; height: 44px; padding: 0 11px; border: none; border-radius: 9px; background: var(--card); color: var(--ink); font-size: 16px; font-weight: 500; box-shadow: 0 1px 0 var(--line); display: grid; place-items: center; }
+.syl-key.used { color: var(--mute); background: var(--sunk2); }
+.syl-key.on { background: var(--ox); color: var(--on-ox); }
+.syl-key svg { width: 18px; height: 18px; }
+
+/* ---------- The plugboard ---------- */
+.pb-text { display: flex; flex-wrap: wrap; gap: 4px 0; font-family: var(--mono); }
+.pb-w { display: inline-flex; margin-right: 9px; border-radius: 6px; }
+.pb-c { min-width: 19px; display: grid; justify-items: center; border: none; background: none; padding: 2px 0; font: inherit; color: var(--ink); border-radius: 5px; }
+.pb-c b { font-size: 18px; font-weight: 500; line-height: 22px; } .pb-c i { font-style: normal; font-size: 13px; line-height: 16px; color: var(--mute); }
+.pb-w.word { background: var(--ok-l); } .pb-w.word b { color: var(--ok); }
+.pb-c.sel { background: var(--ox-l); }
+.pb-board { display: grid; gap: 8px; }
+.pb-row { display: flex; justify-content: center; gap: 5px; }
+.pb-key { flex: 0 1 38px; height: 50px; display: grid; justify-items: center; align-content: center; border: none; border-radius: 9px; background: var(--sunk); color: var(--ink); font: 500 16px var(--mono); padding: 0; }
+.pb-key i { font: 500 12.5px var(--mono); color: var(--on-ox); }
+.pb-key.sel { outline: 2px solid var(--ox); }
+.pb-key.on { background: var(--ox); color: var(--on-ox); }
+.pb-gloss { columns: 2; font-size: 14.5px; line-height: 1.7; }
+.pb-gloss b { font-family: var(--mono); font-weight: 500; }
+
+/* ---------- Unknown cipher and the Vane file ---------- */
+.duo { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+.duo-card { display: grid; gap: 3px; align-content: start; padding: 14px; border-radius: var(--r); background: var(--card); border: 1px solid var(--line); color: var(--ink); text-decoration: none; box-shadow: var(--shadow); }
+.duo-card .ic { color: var(--ox); } .duo-card .ic svg { width: 20px; height: 20px; }
+.duo-card b { font-size: 16.5px; font-weight: 500; } .duo-card span:last-child { font-size: 13.5px; line-height: 1.4; color: var(--mute); }
+.duo-card.dim { box-shadow: none; background: none; } .duo-card.dim .ic { color: var(--faint); }
+.stack { display: grid; gap: 14px; } .stack > * { min-width: 0; }
+.un-msg .ic-text, .un-msg .ic-glyphs { max-height: 26dvh; overflow-y: auto; position: relative; z-index: 1; word-break: normal; }
+.un-msg .ic-text div + div { margin-top: 10px; }
+.un-out { padding: 12px; border-radius: 12px; background: var(--sunk); min-height: 64px; }
+.un-find { display: grid; gap: 10px; } .un-find p { line-height: 1.45; }
+.un-names { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.un-name { display: flex; align-items: center; gap: 9px; min-height: 50px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); text-align: left; font-size: 14.5px; line-height: 1.25; }
+.un-emb { width: 26px; height: 26px; flex: none; color: var(--ox); } .un-emb svg { width: 100%; height: 100%; }
+.un-name.miss { opacity: .45; text-decoration: line-through; } .un-name.right { border-color: var(--ok); background: var(--ok-l); }
+.un-why { line-height: 1.45; } .un-why:empty { display: none; } .un-why.good { color: var(--ok); font-weight: 500; }
+.recall { margin-top: 14px; } .recall .q-text { font-size: 17px; }
+.vane-part, .vane-end { margin-top: 14px; scroll-margin-top: 12px; }
+.vane-msg { margin: 6px 0; padding: 12px 14px; border-radius: 10px; background: var(--paper); border-left: 3px solid var(--ox); line-height: 1.5; }
+.suspects { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.suspect { display: grid; align-content: start; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); }
+.suspect b { font-weight: 500; } .suspect span { font-size: 13.5px; color: var(--mute); } .suspect i { font-style: normal; font-size: 13px; font-weight: 500; color: var(--ok); }
+.suspect i:empty { display: none; }
+.suspect.cleared b { text-decoration: line-through; color: var(--mute); } .suspect.thief { border-color: var(--bad); } .suspect.thief i { color: var(--bad); }
+.vane-part + .small.center, .vane-end + .small.center { margin-top: 18px; }
+.pb-board + .small { margin: 12px 0; }
+.recall + .card { margin-top: 14px; }

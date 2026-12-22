@@ -28,6 +28,9 @@ export function makeCase(rng) {
   return build(rng, { id: 'pt109', text: 'PT boat one owe nine lost in action in Blackett Strait two miles SW Meresu Cove X crew of twelve X request any information', work: 'The PT-109 message of August 1943, as it is usually quoted', year: 1943 }, 'ROYAL NEW ZEALAND NAVY', 4, 0);
 }
 
+/** For stories that supply their own text and key. */
+export { build as custom };
+
 export const coachSteps = [
   { text: 'Tap a pair in the message to see how it decodes. Corners of a rectangle swap; a shared row moves left; a shared column moves up.', until: 'pair' },
   { text: 'Pairs that touch a smudged cell show “··”. Tap an empty cell, then a loose letter to try it there.', until: 'place' },

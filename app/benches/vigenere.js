@@ -51,6 +51,9 @@ export function make(rng, grade, { used }) {
 }
 export function makeCase() { return build(passageById['dickens-two-cities'], 'BLAISE', 0); }
 
+/** For stories that supply their own text and key. */
+export { build as custom };
+
 export const coachSteps = [
   { text: 'Step one: the key length. The table lists fragments that appear more than once, and how far apart they sit.', until: 'length' },
   { text: 'Now each column was shifted by one letter of the key. Pick a column, then turn it until its bars line up with English: tall E, T, A, O.', until: 'shift' },

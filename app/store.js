@@ -1,7 +1,7 @@
 // Everything stays on this device, in localStorage, under one key.
 
 const KEY = 'cipher.v1';
-const empty = () => ({ v: 1, created: Date.now(), chapters: {}, log: [], daily: {}, used: {}, prefs: {}, saved: {}, debrief: {} });
+const empty = () => ({ v: 1, created: Date.now(), chapters: {}, log: [], daily: {}, used: {}, prefs: {}, saved: {}, debrief: {}, plans: {}, recall: {}, unknown: { n: 0, first: 0 }, vane: { solved: 0, answered: 0, closed: false } });
 
 let data = load();
 const listeners = new Set();
@@ -15,7 +15,8 @@ function load() {
 }
 function repair(d) {
   if (!d || typeof d !== 'object' || typeof d.chapters !== 'object') throw new Error('That file is not a Cipher record.');
-  d.log ||= []; d.daily ||= {}; d.used ||= {}; d.prefs ||= {}; d.saved ||= {}; d.debrief ||= {};
+  d.log ||= []; d.daily ||= {}; d.used ||= {}; d.prefs ||= {}; d.saved ||= {}; d.debrief ||= {}; d.plans ||= {}; d.recall ||= {};
+  d.unknown ||= { n: 0, first: 0 }; d.vane ||= { solved: 0, answered: 0, closed: false };
   return d;
 }
 let timer = null;
@@ -37,12 +38,12 @@ if (typeof window !== 'undefined') {
 export const store = {
   chapter(id) { return data.chapters[id] || { caseSolved: null, solves: 0, best: null, hints: 0 }; },
   isBroken(id) { return !!data.chapters[id]?.caseSolved; },
-  /** Record one solved puzzle. kind: 'case' | 'practice' | 'daily'. */
+  /** Record one solved puzzle. kind: 'case' | 'practice' | 'daily' | 'unknown' | 'vane'. */
   addSolve(ch, { kind, ms, hints = 0, tier = 0, source = null, day = null, late = false }) {
     const c = (data.chapters[ch] ||= { caseSolved: null, solves: 0, best: null, hints: 0 });
     if (kind === 'case' && !c.caseSolved) c.caseSolved = Date.now();
     if (kind !== 'case') c.solves = (c.solves || 0) + 1;
-    if (!hints && ms && (c.best == null || ms < c.best)) c.best = ms;
+    if (kind !== 'vane' && !hints && ms && (c.best == null || ms < c.best)) c.best = ms;
     c.hints = (c.hints || 0) + hints;
     data.log.push({ t: Date.now(), ch, kind, ms, hints, tier, source });
     if (data.log.length > 2000) data.log = data.log.slice(-2000);
@@ -62,6 +63,20 @@ export const store = {
   /** Best debrief score for a chapter, out of three. */
   debrief(ch) { return data.debrief[ch] || 0; },
   setDebrief(ch, n) { if (n > (data.debrief[ch] || 0)) { data.debrief[ch] = n; save(); } },
+  /** The daily dealt for a day, fixed once it has been seen. */
+  plan(day) { return data.plans[day] || null; },
+  setPlan(day, p) {
+    data.plans[day] = p;
+    for (const k of Object.keys(data.plans).sort().slice(0, -45)) delete data.plans[k];
+    save();
+  },
+  /** Recall questions, spaced further apart each time you get one right. */
+  recall() { return data.recall; },
+  setRecall(key, v) { data.recall[key] = v; save(); },
+  unknown() { return data.unknown; },
+  addUnknown(first) { data.unknown.n++; if (first) data.unknown.first++; save(); },
+  vane() { return data.vane; },
+  setVane(v) { Object.assign(data.vane, v); save(); },
   /** A puzzle in progress, so leaving and coming back keeps your work. */
   saved(slot) { return data.saved[slot] || null; },
   setSaved(slot, v) { if (v == null) delete data.saved[slot]; else data.saved[slot] = v; save(); },

@@ -1,6 +1,6 @@
 // The chapters, in the order history broke them. Each names its bench (the solving tool) and tells its story.
 
-export const GRADES = ['I', 'II', 'III'];
+export const GRADES = ['I', 'II', 'III', 'IV'];
 
 export const CHAPTERS = [
   {
@@ -77,6 +77,22 @@ export const CHAPTERS = [
     grades: ['Keys of 3 or 4 letters', 'Keys of 5 or 6 letters', 'Keys of 7 to 9 letters'],
   },
   {
+    lead: 'Louis XIV’s secret letters sat unread for about two hundred years. The numbers weren’t letters at all.',
+    id: 'greatcipher', bench: 'syllables', added: true, year: '1893', place: 'Paris', title: 'The Great Cipher', short: 'Numbers that stand for syllables',
+    tool: 'The syllable tray', toolText: 'Each number stands for a syllable. Start from a phrase you expect, then read around the gaps. A trap number cancels the one before it.',
+    story: [
+      'Antoine Rossignol made his name in 1626 by reading a captured letter from the besieged town of Réalmont within a day. He and his son Bonaventure went on to write ciphers for the French crown, and the best of them became known as the Great Cipher.',
+      'When it fell out of use, nobody was left who could read it. Many letters in the French archives stayed closed until the 1890s.',
+      'Then they were given to Étienne Bazeries, an army officer and cryptanalyst. There were 587 different numbers: far too many for an alphabet, and too few for a dictionary. After long work he saw that they stood for syllables.',
+      'One run, 124-22-125-46-345, came up again and again. He guessed that a general would write about “les ennemis”, the enemies, and each number gave him a syllable to use elsewhere. The makers had left traps too, such as a number that meant “ignore the one before”.',
+      'The syllables here are English, and the messages far shorter than his.',
+    ],
+    caseIntro: 'Louis XIV’s order about a general who ran from a siege, in English. Start with the underlined run.',
+    after: 'The letter told Marshal Catinat to arrest General de Bulonde, who had abandoned the siege of Cuneo in 1691. Two numbers in it appeared nowhere else. Bazeries read one as “masque” and thought he had found the Man in the Iron Mask. Few historians agree.',
+    tips: ['Count the different numbers. Under 30 suggests letters, thousands suggest words, and hundreds suggest syllables.', 'Look for a run of numbers that repeats, and guess a phrase the writer would use often.', 'A number that never makes sense, always after a stray syllable, is a trap.'],
+    grades: ['Most of the table known', 'Twin numbers and a trap', 'Half the table gone, more traps'],
+  },
+  {
     lead: 'Letters travel in pairs across a square you can carry in your head. It served from the Boer War to a wrecked torpedo boat in the Pacific.',
     id: 'playfair', bench: 'playfair', year: '1914', place: 'Fort Leavenworth', title: 'Playfair falls', short: 'Rebuild the 5 × 5 square',
     tool: 'The square', toolText: 'Letters go in pairs. Same row: take the letter to the left. Same column: the one above. Otherwise: the other two corners of their rectangle. Fill the missing cells until it reads.',
@@ -134,7 +150,7 @@ export const CHAPTERS = [
     caseIntro: 'A weather report, sent at 06:00 as every morning. It begins WETTER. The left and middle rotors are known; find the right one.',
     after: 'By the end of the war Bletchley Park was reading thousands of Enigma messages a day. Its work stayed secret until the 1970s.',
     tips: ['The crib must line up letter for letter. Enigma never enciphers a letter as itself, so some positions are impossible.', 'A wrong rotor scrambles every letter, so partial matches mean little.', 'With every rotor unknown, run the bombe on each possible wheel order and test its stops.'],
-    grades: ['Only the right rotor unknown', 'Middle and right rotors unknown', 'All three rotors: run the bombe'],
+    grades: ['Only the right rotor unknown', 'Middle and right rotors unknown', 'All three rotors: run the bombe', 'Rotors found, plugboard unknown'],
   },
   {
     lead: 'The one cipher that can’t be broken, if you use each page once. Somebody printed the pages twice.',

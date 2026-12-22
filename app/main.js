@@ -10,6 +10,8 @@ import { glyphSvg } from './benches/nomenclator.js';
 import { DEBRIEF, rankFor } from './debrief.js';
 import { sourceLine } from './corpus.js';
 import { EMBLEM } from './art.js';
+import { namingDesk, isClear, poolOf, UNKNOWN_GRADE } from './unknown.js';
+import { PARTS, SUSPECTS, THIEF, ENDING } from './vane.js';
 import { workshop } from './workshop.js';
 const emblem = (id, cls = 'emblem') => h(`span.${cls}`, { html: EMBLEM[id] || '' });
 
@@ -28,12 +30,17 @@ async function loadBench(name) {
 }
 
 // ---------- Progress ----------
-const isUnlocked = (ch) => ch.n === 1 || store.pref('openAll', false) || store.isBroken(CHAPTERS[ch.n - 2].id);
+const isUnlocked = (ch) => {
+  if (ch.n === 1 || store.pref('openAll', false) || store.isBroken(ch.id)) return true;
+  const prev = CHAPTERS[ch.n - 2];
+  // A chapter added later never locks what was already open behind it.
+  return store.isBroken(prev.id) || (!!prev.added && store.isBroken(CHAPTERS[ch.n - 3].id));
+};
 const current = () => CHAPTERS.find((c) => !store.isBroken(c.id)) || null;
 const brokenCount = () => CHAPTERS.filter((c) => store.isBroken(c.id)).length;
 function gradesSolved(id) {
   const set = new Set();
-  for (const e of store.log()) if (e.ch === id && e.kind !== 'case') set.add(e.tier);
+  for (const e of store.log()) if (e.ch === id && e.kind !== 'case' && e.kind !== 'vane') set.add(e.tier);
   return set;
 }
 function streak() {
@@ -53,18 +60,72 @@ function bestStreak() {
 }
 
 // ---------- Daily ----------
+/** Today's puzzle: a chapter you haven't touched for a while, at a grade that follows how far you've got with it. */
 function dailyPlan(day = dayKey()) {
-  const saved = store.pref('dailyPlan', null);
-  if (saved && saved.day === day && byId[saved.ch]) return saved;
+  const kept = store.plan(day);
+  if (kept && byId[kept.ch]) return kept;
+  const old = store.pref('dailyPlan', null); // dealt before plans were kept by day
+  const plan = old?.day === day && byId[old.ch] ? old : dealDaily(day);
+  store.setPlan(day, plan);
+  return plan;
+}
+function dealDaily(day) {
+  const rng = seeded(hashStr(`daily-${day}`));
   const pool = CHAPTERS.filter((c) => store.isBroken(c.id));
+  const broken = pool.length;
   const cur = current();
   if (cur && !pool.includes(cur)) pool.push(cur);
   if (pool.length < 2) pool.push(CHAPTERS[1]);
-  const rng = seeded(hashStr(`daily-${day}`));
-  const ch = pool[Math.floor(rng() * pool.length)];
-  const plan = { day, ch: ch.id, grade: store.isBroken(ch.id) ? 1 : 0, seed: hashStr(`daily-${day}-${ch.id}`) };
-  if (day === dayKey()) store.setPref('dailyPlan', plan);
-  return plan;
+  const last = {};
+  for (const e of store.log()) last[e.ch] = Math.max(last[e.ch] || 0, e.t);
+  const stale = pool.slice().sort((a, b) => (last[a.id] || 0) - (last[b.id] || 0) || a.n - b.n).slice(0, 3);
+  const ch = stale[Math.floor(rng() * stale.length)].id;
+  const g = gradesSolved(ch);
+  const mystery = broken >= 4 && store.isBroken(ch) && rng() < 1 / 3;
+  const grade = mystery ? UNKNOWN_GRADE[ch] : !store.isBroken(ch) ? 0 : g.has(1) || g.has(2) ? 2 : 1;
+  return { day, ch, grade, seed: hashStr(`daily-${day}-${ch}`), ...(mystery ? { mystery: true, tried: [] } : {}) };
+}
+/** The puzzle for a plan. Unlabelled ones are dealt until the tests can tell them apart. */
+function dealFrom(mod, { ch, grade, seed, mystery }, used = []) {
+  if (!mystery) return mod.make(seeded(seed), grade, { used });
+  let pz = null;
+  for (let i = 0; i < 400; i++) {
+    const rng = seeded(seed + i * 7919);
+    pz = ch === 'enigma' ? mod.makeLong(rng) : mod.make(rng, grade, { used });
+    if (isClear(ch, pz)) break;
+  }
+  return pz;
+}
+
+// ---------- Recall ----------
+const SPACING = [1, 3, 7, 16, 35, 80];
+/** One question a day from the chapters you've broken. Missed ones come back tomorrow; known ones wait longer each time. */
+function recallToday() {
+  const today = dayKey();
+  const kept = store.pref('recallDay', null);
+  if (kept?.day === today) return kept;
+  const seen = store.recall();
+  const all = CHAPTERS.filter((c) => store.isBroken(c.id)).flatMap((c) => [0, 1, 2].map((i) => `${c.id}:${i}`));
+  const due = all.filter((k) => seen[k] && seen[k].due <= today).sort((a, b) => (seen[a].due < seen[b].due ? -1 : 1));
+  const fresh = all.filter((k) => !seen[k]);
+  const key = due[0] || (fresh.length ? fresh[Math.floor(seeded(hashStr(`recall-${today}`))() * fresh.length)] : null);
+  if (!key) return null;
+  const r = { day: today, key, done: false };
+  store.setPref('recallDay', r);
+  return r;
+}
+function recallCard(cls = '') {
+  const r = recallToday();
+  if (!r) return null;
+  const [id, i] = r.key.split(':');
+  const note = h('p.small.mute');
+  if (r.done) return cls ? null : h('section.card.pad', h('span.eyebrow', 'Do you remember?'), h('p.small.mute', r.right ? 'Answered for today. You got it right.' : 'Answered for today. That one comes back tomorrow.'));
+  return h(`section.${cls || 'card.pad.stack-sm.recall'}`, h('span.eyebrow', `Do you remember? · ${byId[id].title}`), question(DEBRIEF[id][+i], (ok) => {
+    const box = ok ? Math.min(SPACING.length - 1, (store.recall()[r.key]?.box ?? -1) + 1) : 0;
+    store.setRecall(r.key, { box, due: addDays(dayKey(), ok ? SPACING[box] : 1) });
+    store.setPref('recallDay', { ...r, done: true, right: ok });
+    note.textContent = ok ? `This one comes back in ${plural(SPACING[box], 'day')}.` : 'This one comes back tomorrow.';
+  }), note);
 }
 
 // ---------- Routing ----------
@@ -127,11 +188,11 @@ function dailyCard() {
   const ch = byId[plan.ch];
   const done = store.daily(plan.day);
   const preview = dailyPreview(plan);
-  return h('a.intercept', { href: '#/play/daily', 'aria-label': `Today’s intercept: ${ch.title}${done ? ', broken' : ''}` },
+  return h('a.intercept', { href: '#/play/daily', 'aria-label': `Today’s intercept: ${plan.mystery && !done ? 'unknown cipher' : ch.title}${done ? ', broken' : ''}` },
     h('div.ic-top', h('span', 'Today’s intercept'), h('span', fmtDate(Date.now(), { month: 'short', day: 'numeric' }))),
     h('div.ic-text', preview, done ? null : h('span.blink', '_')),
     h('div.ic-foot',
-      h('span.ic-meta', `${ch.title} · Grade ${GRADES[plan.grade]}`),
+      h('span.ic-meta', plan.mystery && !done ? 'Unknown cipher' : `${ch.title} · Grade ${GRADES[plan.grade]}`),
       done ? h('span.ic-done', icon('check'), fmtTime(done.ms)) : h('span.btn.light.sm', 'Break it')));
 }
 function dailyPreview(plan) {
@@ -140,7 +201,7 @@ function dailyPreview(plan) {
     loadBench(byId[plan.ch].bench).then(() => { if (['', '#/', '#/daily'].includes(location.hash)) render(); });
     return '···· ···· ····';
   }
-  try { return previewOf(mod.make(seeded(plan.seed), plan.grade, { used: [] }), mod); } catch (e) { return '···· ···· ····'; }
+  try { return previewOf(dealFrom(mod, plan), mod); } catch (e) { return '···· ···· ····'; }
 }
 function previewOf(pz, mod) {
   if (pz.tokens && mod?.glyphSvg) return h('span.ic-glyphs', { html: pz.tokens.flat().slice(0, 22).map((t) => mod.glyphSvg(t.g)).join('') });
@@ -162,13 +223,14 @@ route(/^#\/$/, () => {
     const open = isUnlocked(c);
     const g = gradesSolved(c.id);
     const st = broken ? 'done' : open ? 'now' : 'locked';
-    timeline.append(h('li', h(open ? 'a.tl-row' : 'button.tl-row', open ? { href: `#/chapter/${c.id}` } : { type: 'button', onclick: () => toast(`Break ${byId[CHAPTERS[c.n - 2].id].title} first.`) },
+    const need = c.n > 1 ? CHAPTERS[c.n - 2].added ? CHAPTERS[c.n - 3] : CHAPTERS[c.n - 2] : null;
+    timeline.append(h('li', h(open ? 'a.tl-row' : 'button.tl-row', open ? { href: `#/chapter/${c.id}` } : { type: 'button', onclick: () => toast(`Break ${need.title} first.`) },
       h('span.tl-dot', { class: st }),
       h('span.tl-body',
         h('span.tl-top', h('span.tl-year', c.year), h('span.tl-status', { class: st }, broken ? 'Broken' : open ? 'Open' : 'Locked')),
         h('span.tl-title', c.title),
         h('span.tl-sub', open ? c.short : c.place),
-        broken ? h('span.tl-grades', { 'aria-label': `${g.size} of 3 grades solved` }, ...[0, 1, 2].map((i) => h('i', { class: g.has(i) ? 'on' : '' }))) : null),
+        broken ? h('span.tl-grades', { 'aria-label': `${[0, 1, 2].filter((i) => g.has(i)).length} of 3 grades solved` }, ...[0, 1, 2].map((i) => h('i', { class: g.has(i) ? 'on' : '' }))) : null),
       open ? emblem(c.id, 'tl-emblem') : icon('lock', 'ic lockic'))));
   }
   const epi = brokenCount() === total;
@@ -184,10 +246,26 @@ route(/^#\/$/, () => {
       h('span.cont-title', cur.title),
       h('span.cont-sub', `${cur.year} · ${cur.place} · ${cur.short}`),
       h('span.cont-go', cur.n === 1 && !store.log().length ? 'Open the first case' : 'Open the case', icon('chev'))) : null,
+    extras(),
     h('section.section', h('div.head-row.sec-head', h('h2.eyebrow', 'The history, in order'), h('span.small.mute', `${brokenCount()} of ${total} broken`)), timeline),
   );
   scramble(main.querySelector('.ic-text'));
 });
+
+/** Two ways to play that cross chapters: an unlabelled intercept, and the Vane file. */
+const unknownPool = () => (store.pref('openAll', false) ? CHAPTERS : poolOf(store.isBroken));
+const vaneReady = (i) => store.pref('openAll', false) || store.isBroken(PARTS[i].ch);
+function extras() {
+  const n = unknownPool().length;
+  const u = store.unknown();
+  const v = store.vane();
+  const i = Math.min(v.answered, PARTS.length - 1);
+  const waiting = v.answered < PARTS.length && !vaneReady(i);
+  const vaneSub = v.closed ? 'Case closed' : v.answered === PARTS.length ? 'Name the thief' : waiting ? `Part ${i + 1} opens after ${byId[PARTS[i].ch].title}` : `Part ${i + 1} of ${PARTS.length}: ${PARTS[i].title}`;
+  return h('div.duo',
+    h(n >= 3 ? 'a.duo-card' : 'div.duo-card.dim', { href: n >= 3 ? '#/unknown' : null }, icon(n >= 3 ? 'hint' : 'lock'), h('b', 'Unknown cipher'), h('span', n >= 3 ? (u.n ? `Named first time: ${u.first} of ${u.n}` : 'No label. Test it, name it, break it') : 'Opens after three chapters')),
+    h('a.duo-card', { href: '#/vane' }, icon('record'), h('b', 'The Vane file'), h('span', vaneSub)));
+}
 
 /** Once a session, let the daily intercept's letters settle into place. */
 function scramble(el) {
@@ -220,7 +298,7 @@ route(/^#\/chapter\/(\w+)$/, (id) => {
   const practice = broken || store.pref('openAll', false) ? h('section.card.pad.stack-sm',
     h('div.head-row', h('h2.card-title', 'Fresh intercepts'), h('span.small.mute', plural(st.solves || 0, 'solve'))),
     h('p.small.mute', 'Endless new messages with random keys. Each grade is harder.'),
-    ...[0, 1, 2].map((gr) => {
+    ...c.grades.map((_, gr) => {
       const saved = store.saved(`${id}:p${gr}`);
       return h('a.grade-row', { href: `#/play/${id}/practice/${gr}` },
         h('span.grade-n', { class: g.has(gr) ? 'on' : '' }, GRADES[gr]),
@@ -290,6 +368,77 @@ function rankBar() {
   return h('div.rank', h('div.rank-track', h('i', { style: { width: `${Math.max(3, pct)}%` } })), h('span.small.mute', r.next ? `${plural(r.next[0] - n, 'seal')} to ${r.next[1]}` : 'Every seal earned'));
 }
 
+// ---------- Unknown cipher ----------
+function deskPage({ id, pz, pool, state, save, onNamed, title, back }) {
+  page(null,
+    h('header.page-head', h('a.back', { href: back }, icon('back'), back === '#/' ? 'Chamber' : 'Daily'), h('h1.title', title), h('p.lede', 'Nobody has told you what this is. Test it, name the cipher, then break it.')),
+    namingDesk({ id, pz, pool, glyphSvg, state, save, onNamed }));
+}
+route(/^#\/unknown$/, async () => {
+  const pool = unknownPool();
+  if (pool.length < 3) { toast('Break three chapters first.'); return go('#/', true); }
+  let cur = store.saved('desk');
+  if (!cur || !byId[cur.ch]) {
+    const rng = seeded(Date.now() >>> 0);
+    const last = store.pref('lastUnknown', null);
+    const from = pool.filter((c) => c.id !== last);
+    const ch = from[Math.floor(rng() * from.length)].id;
+    const mod = await loadBench(byId[ch].bench);
+    cur = { ch, grade: UNKNOWN_GRADE[ch], tried: [], named: false, pz: dealFrom(mod, { ch, grade: UNKNOWN_GRADE[ch], seed: Date.now() >>> 0, mystery: true }, store.used(ch)) };
+    store.setSaved('desk', cur);
+    store.setPref('lastUnknown', ch);
+    if (location.hash !== '#/unknown') return;
+  }
+  if (cur.named) return go('#/play/unknown', true);
+  deskPage({ id: cur.ch, pz: cur.pz, pool, state: cur, title: 'Unknown cipher', back: '#/',
+    save: (x) => { Object.assign(cur, x); store.setSaved('desk', cur); },
+    onNamed: (misses) => { cur.named = true; store.setSaved('desk', cur); store.addUnknown(!misses); if (location.hash === '#/unknown') go('#/play/unknown', true); } });
+});
+route(/^#\/play\/unknown$/, () => {
+  const cur = store.saved('desk');
+  if (!cur?.named) return go('#/unknown', true);
+  playScreen({ id: cur.ch, kind: 'unknown', grade: cur.grade, given: cur.pz });
+});
+
+// ---------- The Vane file ----------
+route(/^#\/vane$/, () => {
+  const v = store.vane();
+  const cleared = PARTS.slice(0, v.answered).map((p) => p.clears).filter(Boolean);
+  const board = h('div.suspects', ...SUSPECTS.map((s) => h('div.suspect', { class: cleared.includes(s.id) ? 'cleared' : v.closed && s.id === THIEF ? 'thief' : '' }, h('b', s.name), h('span', s.job), h('i', cleared.includes(s.id) ? 'Cleared' : v.closed && s.id === THIEF ? 'The thief' : ''))));
+  const parts = PARTS.slice(0, Math.min(PARTS.length, v.answered + 1)).map((p, i) => {
+    const solved = v.solved > i, answered = v.answered > i, ready = vaneReady(i);
+    const c = byId[p.ch];
+    const on = h('button.btn.primary.wide', { type: 'button', hidden: true, onclick: () => render() }, 'Go on');
+    return h('section.card.pad.stack-sm.vane-part', { dataset: { part: i } },
+      h('span.eyebrow', `Part ${i + 1} · ${c.title}`), h('h2.card-title', p.title), h('p', p.text),
+      solved ? h('blockquote.vane-msg', p.make(benches[c.bench]).source.text) : null,
+      !solved ? (ready ? h('a.btn.primary.wide', { href: `#/play/vane/${i + 1}` }, store.saved(`vane:${i}`) ? 'Resume' : 'Break the message') : h('a.btn.wide', { href: `#/chapter/${isUnlocked(c) ? c.id : current().id}` }, `Break ${c.title} first`)) : null,
+      solved && !answered ? question(p.q, () => { store.setVane({ answered: i + 1 }); on.hidden = false; }) : null, on,
+      answered ? h('p.small.mute', p.q.why) : null);
+  });
+  const missed = h('p.un-why', { 'aria-live': 'polite' });
+  const accuse = v.answered === PARTS.length && !v.closed ? h('section.card.pad.stack-sm', h('h2.card-title', 'Name the thief'), h('p', 'Six o’clock is an hour away. You can send the constables after one person.'),
+    h('div.stack-sm', ...SUSPECTS.map((s) => h('button.btn.wide', { type: 'button', onclick: () => {
+      if (s.id === THIEF) { store.setVane({ closed: true }); sfx('solve'); haptic([30, 60, 60]); render(); return; }
+      sfx('wrong'); haptic(25);
+      missed.textContent = `It can’t be ${s.name}. ${PARTS.find((p) => p.clears === s.id).q.why}`;
+    } }, s.name))), missed) : null;
+  const need = [...new Set(PARTS.slice(0, v.solved).map((p) => byId[p.ch].bench))].filter((b) => !benches[b]);
+  if (need.length) { Promise.all(need.map(loadBench)).then(() => { if (location.hash === '#/vane') render(); }); }
+  page(null,
+    h('header.page-head', h('a.back', { href: '#/' }, icon('back'), 'Chamber'), h('h1.title', 'The Vane file'), h('p.lede', 'One story over five messages, each in a different cipher. What you learn from one opens the next.')),
+    v.answered > 1 ? h('section.section', h('h2.eyebrow', 'Who had a key'), board) : null,
+    ...(need.length ? [] : parts), accuse,
+    v.closed ? h('section.card.pad.stack-sm.vane-end', h('span.eyebrow.accent', 'Case closed'), h('h2.card-title', 'Platform two'), ...ENDING.map((t) => h('p', t))) : null,
+    h('p.small.mute.center', 'The Vane file is fiction. The ciphers are real.'));
+  if (v.answered) (main.querySelector(v.closed ? '.vane-end' : v.answered === PARTS.length ? '.suspects' : `[data-part="${v.answered}"]`))?.scrollIntoView({ block: 'start' });
+});
+route(/^#\/play\/vane\/(\d)$/, (n) => {
+  const i = +n - 1;
+  if (!PARTS[i] || i > store.vane().answered || !vaneReady(i)) return go('#/vane', true);
+  playScreen({ id: PARTS[i].ch, kind: 'vane', grade: 0, part: i });
+});
+
 route(/^#\/epilogue$/, () => {
   page(null,
     h('header.page-head', h('a.back', { href: '#/' }, icon('back'), 'Chamber')),
@@ -300,18 +449,32 @@ route(/^#\/epilogue$/, () => {
 
 // ---------- Bench ----------
 route(/^#\/play\/(\w+)\/(case|practice)(?:\/(\d))?$/, (id, kind, gr) => playScreen({ id, kind, grade: kind === 'case' ? 0 : +gr }));
-route(/^#\/play\/daily$/, () => { const p = dailyPlan(); playScreen({ id: p.ch, kind: 'daily', grade: p.grade, seed: p.seed, day: p.day }); });
-route(/^#\/play\/daily\/(\d{4}-\d{2}-\d{2})$/, (day) => { if (day >= dayKey()) return go('#/play/daily', true); const p = dailyPlan(day); playScreen({ id: p.ch, kind: 'daily', grade: p.grade, seed: p.seed, day: p.day }); });
+/** A day's puzzle. An unlabelled one goes to the naming desk first. */
+async function playDaily(day) {
+  const p = dailyPlan(day);
+  if (!p.mystery || p.named || store.daily(day)) return playScreen({ id: p.ch, kind: 'daily', grade: p.grade, seed: p.seed, day, mystery: p.mystery });
+  const at = location.hash;
+  const mod = await loadBench(byId[p.ch].bench);
+  if (location.hash !== at) return;
+  deskPage({ id: p.ch, pz: dealFrom(mod, p), pool: poolOf(store.isBroken), state: p, title: day === dayKey() ? 'Today’s intercept' : `Intercept of ${fmtDate(dayFromKey(day))}`, back: '#/daily',
+    save: (x) => { Object.assign(p, x); store.setPlan(day, p); },
+    onNamed: (misses) => { p.named = true; store.setPlan(day, p); store.addUnknown(!misses); if (location.hash === at) render(); } });
+}
+route(/^#\/play\/daily$/, () => playDaily(dayKey()));
+route(/^#\/play\/daily\/(\d{4}-\d{2}-\d{2})$/, (day) => (day >= dayKey() ? go('#/play/daily', true) : playDaily(day)));
 
-async function playScreen({ id, kind, grade, seed, day }) {
+async function playScreen({ id, kind, grade, seed, day, mystery, given, part }) {
   const c = byId[id];
-  if (!c || (kind !== 'daily' && !isUnlocked(c)) || (kind === 'practice' && !store.isBroken(id) && !store.pref('openAll', false))) return go('#/', true);
+  const free = kind === 'daily' || kind === 'unknown' || kind === 'vane';
+  if (!c || (!free && !isUnlocked(c)) || (kind === 'practice' && !store.isBroken(id) && !store.pref('openAll', false))) return go('#/', true);
   const mod = await loadBench(c.bench);
-  const slot = kind === 'daily' ? `daily:${day}` : kind === 'case' ? `${id}:case` : `${id}:p${grade}`;
+  const slot = kind === 'daily' ? `daily:${day}` : kind === 'unknown' ? 'unknown' : kind === 'vane' ? `vane:${part}` : kind === 'case' ? `${id}:case` : `${id}:p${grade}`;
   const savedSlot = store.saved(slot);
   const fresh = (forceNew) => {
     if (kind === 'case') return mod.makeCase(seeded(hashStr(`case-${id}`)));
-    if (kind === 'daily') return mod.make(seeded(seed), grade, { used: [] });
+    if (kind === 'daily') return dealFrom(mod, { ch: id, grade, seed, mystery });
+    if (kind === 'unknown') return given;
+    if (kind === 'vane') return PARTS[part].make(mod);
     return mod.make(seeded((Date.now() ^ hashStr(id + forceNew)) >>> 0), grade, { used: store.used(id) });
   };
   let pz = savedSlot?.pz || fresh('');
@@ -331,8 +494,8 @@ async function playScreen({ id, kind, grade, seed, day }) {
   let tickT = null;
   const timeEl = h('span.timer', { 'aria-label': 'Time' }, fmtTime(elapsed));
   const hintBtn = h('button.icon-btn', { type: 'button', 'aria-label': 'Hint', onclick: doHint }, icon('hint'), h('span.hint-n'));
-  const title = kind === 'case' ? 'The case' : kind === 'daily' ? (day === dayKey() ? 'Today’s intercept' : `Intercept of ${fmtDate(dayFromKey(day))}`) : `Grade ${GRADES[grade]}`;
-  const back = () => (kind === 'daily' ? '#/daily' : `#/chapter/${id}`);
+  const title = kind === 'case' ? 'The case' : kind === 'daily' ? (day === dayKey() ? 'Today’s intercept' : `Intercept of ${fmtDate(dayFromKey(day))}`) : kind === 'unknown' ? 'Named. Now break it' : kind === 'vane' ? `The Vane file · part ${part + 1}` : `Grade ${GRADES[grade]}`;
+  const back = () => (kind === 'daily' ? '#/daily' : kind === 'unknown' ? '#/' : kind === 'vane' ? '#/vane' : `#/chapter/${id}`);
   const bar = h('header.bench-bar',
     h('a.icon-btn', { href: back(), 'aria-label': 'Close' }, icon('close')),
     h('div.bench-title', h('span.bt-ch', `${c.n} · ${c.title}`), h('span.bt-kind', title)),
@@ -342,7 +505,7 @@ async function playScreen({ id, kind, grade, seed, day }) {
   const body = h('div.bench-body');
   let coachEl = null;
   if (kind === 'case' && mod.coachSteps && !store.isBroken(id)) { coachEl = coach(mod.coachSteps); }
-  const intro = kind === 'case' ? h('p.bench-intro', c.caseIntro) : null;
+  const intro = kind === 'case' ? h('p.bench-intro', c.caseIntro) : kind === 'vane' ? h('p.bench-intro', PARTS[part].brief) : null;
   benchRoot.append(bar, h('div.bench-scroll', { class: mod.layout === 'fill' ? 'fill' : '' }, intro, coachEl?.el, body));
   updateHint();
 
@@ -365,6 +528,8 @@ async function playScreen({ id, kind, grade, seed, day }) {
       solvedFlag = true;
       clearInterval(tickT);
       store.setSaved(slot, null);
+      if (kind === 'unknown') store.setSaved('desk', null);
+      if (kind === 'vane') store.setVane({ solved: Math.max(store.vane().solved, part + 1) });
       const wasBroken = store.isBroken(id);
       const rankBefore = rankFor(sealCount());
       if (!replay) store.addSolve(id, { kind, ms, hints, tier: grade, source: pz.source?.id, day, late: kind === 'daily' && day !== dayKey() });
@@ -409,6 +574,8 @@ async function playScreen({ id, kind, grade, seed, day }) {
     inst?.reveal?.();
     solvedFlag = true; clearInterval(tickT);
     store.setSaved(slot, null);
+    if (kind === 'unknown') store.setSaved('desk', null);
+    if (kind === 'vane') store.setVane({ solved: Math.max(store.vane().solved, part + 1) });
     setTimeout(() => reveal({ c, pz, ms: now(), hints, kind, grade, gaveUp: true, day, keyLine: mod.keyLine?.(pz) }), 500);
   }
 
@@ -431,21 +598,20 @@ function reveal({ c, pz, ms, hints, kind, grade, unlocked, promoted, gaveUp, day
   const text = displayText(pz);
   const textEl = h('p.rv-text');
   const stamp = h('div.stamp', { class: gaveUp ? 'given' : '' }, gaveUp ? 'Answer' : 'Broken');
-  const next = kind === 'practice' ? h('button.btn.primary.wide', { type: 'button', onclick: () => { close(); go(`#/play/${c.id}/practice/${grade}`, true); } }, 'Next intercept')
+  const next = kind === 'vane' ? h('a.btn.primary.wide', { href: '#/vane', onclick: () => close() }, 'Back to the file')
+    : kind === 'unknown' ? h('a.btn.primary.wide', { href: '#/unknown', onclick: () => close() }, 'Another unknown')
+    : kind === 'practice' ? h('button.btn.primary.wide', { type: 'button', onclick: () => { close(); go(`#/play/${c.id}/practice/${grade}`, true); } }, 'Next intercept')
     : kind === 'case' && unlocked ? h('a.btn.primary.wide', { href: `#/chapter/${unlocked.id}`, onclick: () => close() }, `Chapter ${unlocked.n}: ${unlocked.title}`)
       : kind === 'case' ? h('a.btn.primary.wide', { href: `#/chapter/${c.id}`, onclick: () => close() }, 'Back to the chapter')
         : h('a.btn.primary.wide', { href: '#/daily', onclick: () => close() }, 'Done');
-  // A question from a chapter already broken, so old lessons come round again.
-  const learned = kind === 'daily' && !gaveUp ? CHAPTERS.filter((x) => store.isBroken(x.id)) : [];
-  const from = learned.length ? learned[Math.floor(Math.random() * learned.length)] : null;
-  const recall = from ? h('div.rv-recall', h('span.eyebrow', `Do you remember? · ${from.title}`), question(DEBRIEF[from.id][Math.floor(Math.random() * 3)], () => {})) : null;
+  const recall = kind === 'daily' && !gaveUp ? recallCard('rv-recall') : null;
   const canShare = kind === 'daily' && !gaveUp && navigator.share;
   const share = () => navigator.share({ text: `Cipher, ${fmtDate(dayFromKey(day))}: broke ${c.title} in ${fmtTime(ms)}${hints ? ` with ${plural(hints, 'hint')}` : ', no hints'}.\n${location.origin}${location.pathname}` }).catch(() => {});
   const box = h('div.reveal', { role: 'dialog', 'aria-modal': 'true', 'aria-label': gaveUp ? 'The answer' : 'Broken' },
     h('div.rv-card',
       kind === 'case' ? sceneArt(c.id, 'rv-scene') : null,
       h('div.rv-top', stamp, emblem(c.id, 'rv-emblem')),
-      h('span.eyebrow', `${c.title}${kind === 'daily' ? ' · Daily' : kind === 'practice' ? ` · Grade ${GRADES[grade]}` : ' · The case'}`),
+      h('span.eyebrow', `${c.title}${kind === 'daily' ? ' · Daily' : kind === 'practice' ? ` · Grade ${GRADES[grade]}` : kind === 'unknown' ? ' · Unknown cipher' : kind === 'vane' ? ' · The Vane file' : ' · The case'}`),
       textEl,
       pz.source?.translation ? h('p.rv-trans', pz.source.translation) : null,
       h('p.rv-src', sourceLine(pz.source)),
@@ -462,7 +628,7 @@ function reveal({ c, pz, ms, hints, kind, grade, unlocked, promoted, gaveUp, day
       h('div.rv-actions', next,
         canShare ? h('button.btn.wide', { type: 'button', onclick: share }, 'Share your time') : null,
         kind === 'case' && !gaveUp ? h('a.btn.wide', { href: `#/debrief/${c.id}`, onclick: () => close() }, 'Debrief: three quick questions') : null,
-        kind !== 'daily' ? h('a.btn.wide.ghost', { href: kind === 'case' ? '#/' : `#/chapter/${c.id}`, onclick: () => close() }, kind === 'case' ? 'Chamber' : 'Back to the chapter') : null)));
+        kind !== 'daily' && kind !== 'vane' ? h('a.btn.wide.ghost', { href: kind === 'case' || kind === 'unknown' ? '#/' : `#/chapter/${c.id}`, onclick: () => close() }, kind === 'case' || kind === 'unknown' ? 'Chamber' : 'Back to the chapter') : null)));
   const scrim = h('div.scrim.reveal-scrim');
   document.body.append(scrim, box);
   const close = () => { box.remove(); scrim.remove(); };
@@ -499,13 +665,14 @@ route(/^#\/daily$/, () => {
   }
   const s = streak();
   page('daily',
-    h('header.page-head', h('h1.title', 'Daily intercept'), h('p.lede', 'One message a day, from the chapters you’ve opened. Same intercept all day; a new one at midnight.')),
+    h('header.page-head', h('h1.title', 'Daily intercept'), h('p.lede', 'One message a day, drawn from the chapters you’ve left longest. It gets harder as you do, and some days it comes without a label.')),
     dailyCard(),
     h('div.stat-row',
       h('div.stat', h('span.stat-n', s), h('span.stat-l', s === 1 ? 'day streak' : 'day streak')),
       h('div.stat', h('span.stat-n', bestStreak()), h('span.stat-l', 'best streak')),
       h('div.stat', h('span.stat-n', Object.keys(store.dailyAll()).length), h('span.stat-l', 'dailies broken'))),
-    h('section.card.pad', h('div.head-row', h('h2.eyebrow', 'Last five weeks'), done ? h('span.small.good', 'Today: done') : h('span.small.mute', `Today: ${ch.title}`)), cal,
+    recallCard(),
+    h('section.card.pad', h('div.head-row', h('h2.eyebrow', 'Last five weeks'), done ? h('span.small.good', 'Today: done') : h('span.small.mute', `Today: ${plan.mystery ? 'unknown' : ch.title}`)), cal,
       h('p.small.mute.cal-note', 'Tap a missed day to play it. Late solves fill the day in lightly and don’t count toward a streak.')),
   );
 });
@@ -531,7 +698,7 @@ route(/^#\/record$/, () => {
       h('span.rec-body', h('span.rec-t', c.title), h('span.rec-s', st.caseSolved ? `${plural(st.solves || 0, 'intercept')}${st.best ? ` · best ${fmtTime(st.best)}` : ''}` : open ? 'Case open' : 'Locked')),
       h('span.tl-grades', ...[0, 1, 2].map((i) => h('i', { class: g.has(i) ? 'on' : '' }))));
   });
-  const recent = log.slice(-8).reverse().map((e) => h('li.recent', h('span.rc-t', `${byId[e.ch]?.title || e.ch}`), h('span.rc-k', e.kind === 'case' ? 'Case' : e.kind === 'daily' ? 'Daily' : `Grade ${GRADES[e.tier]}`), h('span.rc-m', fmtTime(e.ms)), h('span.rc-d', fmtDate(e.t))));
+  const recent = log.slice(-8).reverse().map((e) => h('li.recent', h('span.rc-t', `${byId[e.ch]?.title || e.ch}`), h('span.rc-k', e.kind === 'case' ? 'Case' : e.kind === 'daily' ? 'Daily' : e.kind === 'unknown' ? 'Unknown' : e.kind === 'vane' ? 'Vane file' : `Grade ${GRADES[e.tier]}`), h('span.rc-m', fmtTime(e.ms)), h('span.rc-d', fmtDate(e.t))));
   const toggle = (key, label, sub, def) => {
     const input = h('input', { type: 'checkbox', role: 'switch', checked: store.pref(key, def) || null, onchange: (e) => { store.setPref(key, e.target.checked); } });
     return h('label.set-row', h('span.set-body', h('span.set-t', label), h('span.set-s', sub)), h('span.switch', input, h('i')));

@@ -1,7 +1,7 @@
 // Enigma: set the rotors so the crib enciphers to the intercept, by hand or with the bombe.
 import { h, A, mod, randInt, pick, shuffle, groups, reduceMotion } from '../util.js';
 import { makeEnigma } from '../crypto.js';
-import { haptic, icon, bars } from '../kit.js';
+import { haptic, icon, bars, sheet } from '../kit.js';
 import { sfx } from '../sound.js';
 
 const REPORTS = [
@@ -30,7 +30,7 @@ const REPORTS = [
   ['WETTERBERICHT KRETA SONNIG UND HEISS WIND SUED EINS', 'Weather report, Crete: sunny and hot, wind south, force one.'],
   ['WETTER KANAL WOLKEN TIEF SICHT EINE SEEMEILE', 'Weather, the Channel: low cloud, visibility one nautical mile.'],
 ];
-const CRIB = 'WETTER';
+const WETTER = 'WETTER';
 const ORDERS = [['I', 'II', 'III'], ['I', 'III', 'II'], ['II', 'I', 'III'], ['II', 'III', 'I'], ['III', 'I', 'II'], ['III', 'II', 'I']];
 
 const PREFIXES = [['AN BDU', 'To U-boat command.'], ['FUNKSPRUCH', 'Radio message.'], ['NR VIER', 'Number four.'], ['VON FLOTTE', 'From the fleet.'], ['AN OKM', 'To naval high command.'], ['VON GRUPPE WEST', 'From Group West.']];
@@ -46,9 +46,29 @@ function build(order, start, report, known, candidates, grade, prefix = null) {
 }
 
 /** Enciphering the crib from a start position, placed `at` letters into the message. */
-const cribAtPos = (m, start, at) => m.run('A'.repeat(at) + CRIB, start).out.slice(at);
+const cribAtPos = (m, start, at, crib) => m.run('A'.repeat(at) + crib, start).out.slice(at);
+
+/** Grade IV: the rotors are known and four cables are not. Two reports, so every cable leaves traces. */
+function makePlugs(rng) {
+  for (;;) { const pz = dealPlugs(rng); if (pz) return pz; }
+}
+function dealPlugs(rng) {
+  const [r1, r2] = shuffle(rng, REPORTS);
+  const text = `${r1[0]} ${r2[0]}`;
+  const plain = text.replace(/ /g, 'X');
+  const order = pick(rng, ORDERS), start = [randInt(rng, 26), randInt(rng, 26), randInt(rng, 26)];
+  const seen = new Set(plain);
+  const list = shuffle(rng, [...A].filter((c) => seen.has(c) && c !== 'X'));
+  const pairs = Array.from({ length: 4 }, (_, i) => [list[i * 2], list[i * 2 + 1]].sort().join('')).sort();
+  const cipher = makeEnigma(order, pairs.join(' ')).run(plain, start).out;
+  // Without cables, each pair must show its partner somewhere, or there'd be nothing to find it by.
+  const bare = makeEnigma(order).run(cipher, start).out;
+  if (!pairs.every((p) => [...bare].some((c, i) => p.includes(c) && p.replace(c, '') === plain[i]))) return null;
+  return { source: { id: `wx-${r1[0].slice(0, 20)}`, text, work: 'Two weather reports in the style of 1940', translation: `${r1[1]} ${r2[1]}`, invented: true }, order, start, plain, cipher, pairs, grade: 3 };
+}
 
 export function make(rng, grade) {
+  if (grade === 3) return makePlugs(rng);
   const report = pick(rng, REPORTS);
   const order = grade < 2 ? ['I', 'II', 'III'] : pick(rng, ORDERS);
   const start = [randInt(rng, 26), randInt(rng, 26), randInt(rng, 26)];
@@ -60,15 +80,98 @@ export function makeCase() {
   return build(['I', 'II', 'III'], [1, 5, 10], REPORTS[0], [true, true, false], null, 0);
 }
 
+/** For stories that supply their own text, rotors and crib. */
+export { build as custom };
+/** Three reports in one, long enough for its letter counts to come out flat. */
+export function makeLong(rng) {
+  const three = shuffle(rng, REPORTS).slice(0, 3);
+  return build(['I', 'II', 'III'], [randInt(rng, 26), randInt(rng, 26), randInt(rng, 26)], [three.map((r) => r[0]).join(' '), three.map((r) => r[1]).join(' ')], [true, true, false], null, 0);
+}
+
 export const coachSteps = [
   { text: 'The intercept’s first six letters should be WETTER, enciphered. Turn the right rotor and watch how many of them match.', until: 'turn' },
   { text: 'Green letters match. Changing a rotor changes every letter, because the rotors step on each key press. Keep turning the right one.', until: 'six' },
   { text: 'All six match. The rest of the message will read with the same setting.' },
 ];
 
-export const keyLine = (pz) => `Wheels ${pz.order.join(' ')} at ${pz.start.map((v) => A[v]).join(' ')}`;
+export const keyLine = (pz) => pz.pairs ? `Plugs ${pz.pairs.join(' ')}` : `Wheels ${pz.order.join(' ')} at ${pz.start.map((v) => A[v]).join(' ')}`;
+
+/** The weather words a report might use, for reading half-broken text. */
+const GLOSS = [['WETTER', 'weather'], ['BERICHT', 'report'], ['VORHERSAGE', 'forecast'], ['LAGE', 'situation'], ['REGEN', 'rain'], ['SCHNEE', 'snow'], ['NEBEL', 'fog'], ['WIND', 'wind'], ['STURM', 'storm'], ['SICHT', 'visibility'], ['WOLKEN', 'clouds'], ['KLAR', 'clear'], ['KALT', 'cold'], ['HOCH', 'high'], ['SEEGANG', 'swell'], ['NORD', 'north'], ['SUED', 'south'], ['OST', 'east'], ['WEST', 'west'], ['EINS', 'one'], ['ZWEI', 'two'], ['DREI', 'three'], ['VIER', 'four'], ['FUENF', 'five'], ['AM ABEND', 'in the evening'], ['AM MORGEN', 'in the morning']];
+const LEXICON = new Set(REPORTS.flatMap((r) => r[0].split(' ')));
+
+function mountPlugs(root, pz, api, saved) {
+  let pairs = saved?.pairs || [];
+  let sel = null, done = false;
+  const status = h('div.status-line', { 'aria-live': 'polite' });
+  const text = h('div.pb-text.msg-scroll');
+  const board = h('div.pb-board');
+  const note = h('p.small.mute', { 'aria-live': 'polite' });
+  root.append(
+    h('section.panel.msg-panel', h('div.panel-head', h('span.eyebrow', 'Decrypt so far'), status), text),
+    h('section.panel', h('div.panel-head', h('span.eyebrow', 'Plugboard'), h('span.small.mute', 'Four cables to find')), board, note,
+      h('button.btn.wide', { type: 'button', onclick: () => sheet(h('div', h('h2.sheet-title', 'Words to expect'), h('p.small.mute', 'Reports begin with a word like WETTERBERICHT, and use X for a space.'), h('div.pb-gloss', ...GLOSS.map(([d, e]) => h('div', h('b', d), ` ${e}`)))), { label: 'Words to expect' }) }, 'Words to expect')));
+  const read = () => makeEnigma(pz.order, pairs.join(' ')).run(pz.cipher, pz.start).out;
+  const mate = (c) => { const p = pairs.find((x) => x.includes(c)); return p ? p.replace(c, '') : null; };
+
+  function tap(c) {
+    if (done) return;
+    haptic();
+    const cur = pairs.find((p) => p.includes(c));
+    if (cur && sel == null) { pairs = pairs.filter((p) => p !== cur); sfx('tick'); }
+    else if (sel === c) sel = null;
+    else if (sel == null) { sel = c; sfx('tick'); }
+    else {
+      pairs = pairs.filter((p) => !p.includes(c) && !p.includes(sel));
+      pairs.push([sel, c].sort().join('')); sel = null; sfx('rotor'); api.event('plug');
+    }
+    api.save({ pairs }); render();
+  }
+  function render() {
+    const out = read();
+    let at = 0;
+    const words = out.split('X');
+    text.replaceChildren(...words.map((w) => {
+      const el = h('span.pb-w', { class: LEXICON.has(w) ? 'word' : '' }, ...[...w].map((c, i) => h('button.pb-c', { type: 'button', class: sel === c ? 'sel' : '', 'aria-label': `Letter ${c}`, onclick: () => tap(c) }, h('b', c), h('i', pz.cipher[at + i]))));
+      at += w.length + 1;
+      return el;
+    }));
+    board.replaceChildren(...['QWERTZUIO', 'ASDFGHJK', 'PYXCVBNML'].map((r) => h('div.pb-row', ...[...r].map((c) => { const m = mate(c); return h('button.pb-key', { type: 'button', class: [sel === c ? 'sel' : '', m ? 'on' : ''].join(' '), 'aria-label': m ? `${c}, cabled to ${m}` : c, onclick: () => tap(c) }, c, m ? h('i', m) : null); }))));
+    note.textContent = sel ? `Tap the letter to cable to ${sel}.` : pairs.length > 4 ? 'That is more than four cables. Tap a cabled letter to pull one out.' : 'Tap two letters to cable them. Tap a cabled letter to pull it out.';
+    const n = words.filter((w) => LEXICON.has(w)).length;
+    status.textContent = `${n} ${n === 1 ? 'word reads' : 'words read'}`;
+    if (out === pz.plain && !done) { done = true; text.classList.add('solved-pulse'); setTimeout(() => api.solved(), 700); }
+  }
+  render();
+  const missing = () => pz.pairs.filter((p) => !pairs.includes(p));
+  return {
+    nudge() {
+      const out = read();
+      const wrong = pairs.find((p) => !pz.pairs.includes(p));
+      if (wrong) return `The cable ${wrong[0]}–${wrong[1]} doesn’t belong. Pull it out and see whether more words read.`;
+      // A place where the text shows a letter's plug partner instead of the letter itself.
+      for (const p of missing()) for (let i = 0; i < out.length; i++) {
+        if (p.includes(out[i]) && p.replace(out[i], '') === pz.plain[i]) {
+          const from = pz.plain.lastIndexOf('X', i) + 1, end = pz.plain.indexOf('X', i);
+          return `Look at “${out.slice(from, end < 0 ? undefined : end)}”. One letter there, the ${out[i]}, is showing its cable partner instead of itself. What word could it be?`;
+        }
+      }
+      return 'Compare the garbled words with the list of words to expect. A cabled letter shows up as its partner.';
+    },
+    hint() {
+      const p = missing()[0];
+      if (!p) { pairs = pz.pairs.slice(); render(); return 'The extra cables are out.'; }
+      pairs = pairs.filter((x) => !x.includes(p[0]) && !x.includes(p[1])); pairs.push(p); sel = null;
+      api.save({ pairs }); render();
+      return `${p[0]} is cabled to ${p[1]}.`;
+    },
+    reveal() { pairs = pz.pairs.slice(); render(); },
+  };
+}
 
 export function mount(root, pz, api, saved) {
+  if (pz.pairs) return mountPlugs(root, pz, api, saved);
+  const CRIB = pz.crib || WETTER;
   let order = saved?.order || (pz.candidates ? pz.candidates[0] : pz.order);
   let start = saved?.start || pz.start.map((v, i) => (pz.known[i] ? v : 0));
   if (!saved && !pz.known[2] && start[2] === pz.start[2]) start[2] = (start[2] + 7) % 26;
@@ -152,17 +255,18 @@ export function mount(root, pz, api, saved) {
   }
 
   function renderCrib() {
+    const heard = `Intercept · ${pz.crib ? '17:00' : '06:00'}`;
     const intercept = h('p.icept', ...[...pz.cipher].map((c, i) => h('span', { class: [at != null && i >= at && i < at + CRIB.length ? 'hi' : '', i % 5 === 4 ? 'gap' : ''].join(' ') }, c)));
     if (at == null) {
-      cribCard.replaceChildren(h('div.panel-head', h('span.eyebrow', 'Intercept · 06:00'), h('span.small.mute', `${pz.cipher.length} letters`)), intercept,
+      cribCard.replaceChildren(h('div.panel-head', h('span.eyebrow', heard), h('span.small.mute', `${pz.cipher.length} letters`)), intercept,
         h('p.small.mute', 'This report has a header before the weather. Place the crib WETTER below first.'));
       return 0;
     }
-    const out = cribAtPos(machine(), start, at);
+    const out = cribAtPos(machine(), start, at, CRIB);
     const tg = target();
     const match = [...out].filter((c, i) => c === tg[i]).length;
     cribCard.replaceChildren(
-      h('div.panel-head', h('span.eyebrow', 'Intercept · 06:00'), h('span.small.mute', `${pz.cipher.length} letters`)),
+      h('div.panel-head', h('span.eyebrow', heard), h('span.small.mute', `${pz.cipher.length} letters`)),
       intercept,
       h('div.crib-grid',
         h('span.crib-l', 'Crib'), h('span.crib-t', CRIB),
@@ -228,7 +332,7 @@ export function mount(root, pz, api, saved) {
     const m = machine();
     const tg = target();
     for (let r = 0; r < 26; r++) {
-      const out = cribAtPos(m, [start[0], start[1], r], at);
+      const out = cribAtPos(m, [start[0], start[1], r], at, CRIB);
       counts.push([...out].filter((c, i) => c === tg[i]).length);
     }
     return counts;
@@ -263,7 +367,7 @@ export function mount(root, pz, api, saved) {
     const tg = target();
     const stops = [];
     for (let a = 0; a < 26; a++) for (let b = 0; b < 26; b++) for (let c = 0; c < 26; c++) {
-      if (cribAtPos(m, [a, b, c], at) === tg) stops.push([a, b, c]);
+      if (cribAtPos(m, [a, b, c], at, CRIB) === tg) stops.push([a, b, c]);
     }
     const t0 = performance.now();
     const dur = reduceMotion() ? 200 : 2200;
@@ -312,6 +416,7 @@ export function mount(root, pz, api, saved) {
 
   return {
     nudge() {
+      if (pz.clue) return pz.clue;
       if (placing && at == null) return 'Slide WETTER along the intercept. Enigma never enciphers a letter as itself, so any place where a letter sits under itself is ruled out.';
       if (placing && at !== pz.cribAt) return 'If no wheel order gives a stop that reads, the crib may be in the wrong place. The header before the weather is a word or two long.';
       if (placing) return 'Run the bombe on each wheel order. A wrong order usually gives no stop at all.';

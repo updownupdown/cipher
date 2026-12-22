@@ -70,6 +70,14 @@ export const SCENE = {
      <rect x="48" y="134" width="2" height="13" fill="#F7C968"/><rect x="286" y="132" width="17" height="2" fill="#F7C968"/><path d="M325 156v-20h13v20z" fill="#F7C968"/><path d="M325 156h13l22 24h-52z" fill="#F7C968" opacity=".16"/>
      <path d="M0 158q200-8 400 0v22H0z" fill="#050F0D"/>${tree(178, 164, 1.15, '#050F0D')}${tree(212, 166, .85, '#050F0D')}
      <g fill="#050F0D"><path d="M300 178v-15q0-7 6-7t6 7v15z"/><circle cx="306" cy="151" r="4.2"/></g>`) },
+  greatcipher: { caption: 'The palace archives, by lamplight', svg: wrap('greatcipher', ['#14182E', '#3B3560', '#8A6A86'],
+    `${stars(20, 8, 50)}${moon(60, 40, 12)}
+     <g fill="#221C3C"><rect x="20" y="86" width="360" height="66"/><path d="M20 86h360l-8-10H28z"/><rect x="150" y="66" width="100" height="86"/><path d="M144 66h112l-56-24z"/></g>
+     <g fill="#2F2850"><rect x="146" y="64" width="108" height="4"/>${range(4, (i) => `<rect x="${156 + i * 27}" y="70" width="7" height="82"/>`)}</g>
+     ${range(6, (i) => `<rect x="${32 + i * 19}" y="98" width="8" height="18" rx="4" fill="${i === 3 ? '#F7C968' : '#352D58'}"/>`)}${range(6, (i) => `<rect x="${264 + i * 19}" y="98" width="8" height="18" rx="4" fill="${i === 1 || i === 4 ? '#F7C968' : '#352D58'}"/>`)}
+     ${range(3, (i) => `<rect x="${171 + i * 24}" y="84" width="10" height="24" rx="5" fill="#F7C968"/>`)}<rect x="193" y="124" width="14" height="28" rx="7" fill="#F7C968"/>
+     <path d="M0 150h400v30H0z" fill="#151126"/>${range(7, (i) => `<path d="M${24 + i * 26 + (i > 3 ? 172 : 0)} 168l9-26 9 26z" fill="#0D0A1A"/>`)}
+     <path d="M186 152h28l24 28h-76z" fill="#3B3258"/>`) },
   publickey: { caption: 'Stanford, California, 1976', svg: wrap('publickey', ['#1E1B3A', '#7C3F63', '#F0A27A'],
     `${stars(12, 6, 40)}<circle cx="96" cy="118" r="40" fill="#FFD9A0" opacity=".2"/><circle cx="96" cy="118" r="22" fill="#FFE1AE"/>
      <path d="M0 128q70-34 150-16t130-14 120 18v64H0z" fill="#6A3A5C"/>

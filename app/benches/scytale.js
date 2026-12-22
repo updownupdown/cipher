@@ -30,6 +30,9 @@ export function makeCase() {
   return build({ id: 'case-scytale', text: 'Lysander, come home at once. The ephors command it.', work: 'A recall order, in the spirit of Plutarch’s story', invented: true }, 5, 0);
 }
 
+/** For stories that supply their own text and key. */
+export { build as custom };
+
 export const coachSteps = [
   { text: 'The strip is the message, unwound. Its letters are all correct; only their order is scrambled.', until: 'rod' },
   { text: 'You changed the rod. Each row is one line written along the rod. Keep trying thicknesses until every row reads as words, then tap “This reads”.', until: 'near' },
