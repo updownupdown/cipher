@@ -157,7 +157,36 @@ export function mount(root, pz, api, saved) {
   }
   render(); check();
 
+  /** A pointer to where to look, worked out from the board. It never fills anything in. */
+  function nudge() {
+    const present = Object.keys(pz.truth);
+    const wrong = present.filter((c) => guess[c] && guess[c] !== pz.truth[c]);
+    if (wrong.length) return `${wrong.length === 1 ? 'One of your letters is' : `${wrong.length} of your letters are`} wrong. Look for a word that can’t be English, and doubt the letter you were least sure of.`;
+    const open = (c) => !guess[c];
+    const top = order[0][0];
+    if (open(top) && pz.truth[top] === 'E') return `${top} stands well clear as the commonest letter. Which letter is commonest in English?`;
+    if (spaced) {
+      const seen = {};
+      for (const w of cWords) if (w) seen[w] = (seen[w] || 0) + 1;
+      const plainOf = (w) => [...w].map((c) => pz.truth[c]).join('');
+      const the = Object.keys(seen).find((w) => plainOf(w) === 'THE');
+      if (the && [...the].some(open)) return seen[the] > 1 ? `The three-letter word ${the} appears ${seen[the]} times. What is the commonest three-letter word in English?` : `Look at the word ${the}. Three letters, ending in a very common one.`;
+      const one = Object.keys(seen).find((w) => w.length === 1 && open(w));
+      if (one) return `${one} stands alone as a word. Only two letters do that in English.`;
+      const near = Object.keys(seen).filter((w) => w.length > 2 && [...new Set(w)].filter(open).length === 1).sort((a, b) => b.length - a.length)[0];
+      if (near) {
+        selWord = cWords.indexOf(near); sel = [...near].find(open); render();
+        return `One word is nearly done: ${[...near].map((c) => guess[c] || '_').join('')}. It’s selected for you.`;
+      }
+    }
+    const dbl = cWords.map((w) => w.match(/(.)\1/)?.[1]).find((c) => c && open(c));
+    if (dbl && spaced) return `${dbl}${dbl} is a doubled letter. The usual pairs are LL, SS, EE, OO and TT.`;
+    const next = order.find(([c]) => open(c));
+    return next ? `${next[0]} is the commonest letter you haven’t read yet (${next[1]} times). The commonest English letters you haven’t used are ${[...EN_ORDER].filter((l) => !Object.values(guess).includes(l)).slice(0, 4).join(', ')}.` : 'Every letter is placed.';
+  }
+
   return {
+    nudge,
     hint() {
       const present = Object.keys(pz.truth).sort((a, b) => cnt[b] - cnt[a]);
       const wrong = present.find((c) => guess[c] && guess[c] !== pz.truth[c]);

@@ -1,7 +1,7 @@
 // Everything stays on this device, in localStorage, under one key.
 
 const KEY = 'cipher.v1';
-const empty = () => ({ v: 1, created: Date.now(), chapters: {}, log: [], daily: {}, used: {}, prefs: {}, saved: {} });
+const empty = () => ({ v: 1, created: Date.now(), chapters: {}, log: [], daily: {}, used: {}, prefs: {}, saved: {}, debrief: {} });
 
 let data = load();
 const listeners = new Set();
@@ -15,12 +15,23 @@ function load() {
 }
 function repair(d) {
   if (!d || typeof d !== 'object' || typeof d.chapters !== 'object') throw new Error('That file is not a Cipher record.');
-  d.log ||= []; d.daily ||= {}; d.used ||= {}; d.prefs ||= {}; d.saved ||= {};
+  d.log ||= []; d.daily ||= {}; d.used ||= {}; d.prefs ||= {}; d.saved ||= {}; d.debrief ||= {};
   return d;
 }
+let timer = null;
+/** Writes are gathered up, so turning a wheel doesn't rewrite the whole record at every click. */
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) { console.warn('Could not save', e); }
+  clearTimeout(timer);
+  timer = setTimeout(flush, 250);
   for (const f of listeners) f();
+}
+function flush() {
+  clearTimeout(timer); timer = null;
+  try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) { console.warn('Could not save', e); }
+}
+if (typeof window !== 'undefined') {
+  window.addEventListener('pagehide', () => { if (timer) flush(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && timer) flush(); });
 }
 
 export const store = {
@@ -36,7 +47,7 @@ export const store = {
     data.log.push({ t: Date.now(), ch, kind, ms, hints, tier, source });
     if (data.log.length > 2000) data.log = data.log.slice(-2000);
     if (kind === 'daily' && day) data.daily[day] = { ch, ms, hints, t: Date.now(), ...(late ? { late: true } : {}) };
-    save();
+    flush();
   },
   log() { return data.log.slice(); },
   daily(day) { return data.daily[day] || null; },
@@ -48,14 +59,17 @@ export const store = {
     data.used[ch] = list.slice(-30);
     save();
   },
+  /** Best debrief score for a chapter, out of three. */
+  debrief(ch) { return data.debrief[ch] || 0; },
+  setDebrief(ch, n) { if (n > (data.debrief[ch] || 0)) { data.debrief[ch] = n; save(); } },
   /** A puzzle in progress, so leaving and coming back keeps your work. */
   saved(slot) { return data.saved[slot] || null; },
   setSaved(slot, v) { if (v == null) delete data.saved[slot]; else data.saved[slot] = v; save(); },
   pref(k, fallback) { return k in data.prefs ? data.prefs[k] : fallback; },
   setPref(k, v) { data.prefs[k] = v; save(); },
   exportJSON() { return JSON.stringify(data, null, 1); },
-  importJSON(text) { data = repair(JSON.parse(text)); save(); },
-  clear() { data = empty(); save(); },
+  importJSON(text) { data = repair(JSON.parse(text)); flush(); },
+  clear() { data = empty(); flush(); },
   created() { return data.created; },
   onChange(f) { listeners.add(f); return () => listeners.delete(f); },
 };

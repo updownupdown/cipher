@@ -15,9 +15,9 @@ Live at https://updownupdown.github.io/cipher/
 9. **Enigma** (1940): set the rotors against a crib, then run the bombe.
 10. **Venona** (1946): drag cribs across two messages that reused one pad.
 
-Plus a daily intercept (missed days stay playable), three grades of practice per chapter, seals to collect, a workshop for enciphering your own messages and studying any ciphertext, light and dark themes, and a record of your solves. Plaintexts are public-domain passages or invented dispatches, each labelled. Everything is stored on the device; export and import are on the Record page.
+Plus a daily intercept (missed days stay playable), three grades of practice per chapter, a debrief after each case, seals and ranks to earn, a workshop for enciphering your own messages and studying any ciphertext, light and dark themes, and a record of your solves. Plaintexts are public-domain passages or invented dispatches, each labelled. Everything is stored on the device; export and import are on the Record page.
 
-Installable and works offline. Plain ES modules, no build step and no dependencies. After adding or renaming files, run `python3 scripts/sw-files.py` to refresh the offline file list.
+Installable and works offline. Plain ES modules, no build step and no dependencies. The app opens from its offline cache, so run `python3 scripts/sw-files.py` after any change: it refreshes the file list and the version that tells phones to update.
 
 ## Local preview
 

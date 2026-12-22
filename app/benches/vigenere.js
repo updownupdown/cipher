@@ -4,6 +4,7 @@ import { vigenere } from '../crypto.js';
 import { plaintextFor, passageById, PASSAGES } from '../corpus.js';
 import { counts, ioc, chi, EN, bestShift } from '../english.js';
 import { bars, haptic, icon } from '../kit.js';
+import { sfx } from '../sound.js';
 
 const KEYWORDS = {
   3: ['SUN', 'OAK', 'ARC', 'INK', 'FOX', 'RAY', 'ODE', 'KEY'],
@@ -141,7 +142,7 @@ export function mount(root, pz, api, saved) {
   }
 
   function choose(L) {
-    haptic();
+    haptic(); sfx('key');
     if (L !== len) { len = L; shifts = Array(L).fill(null); col = 0; }
     step = 2;
     api.event('length');
@@ -158,7 +159,7 @@ export function mount(root, pz, api, saved) {
     const fit = chi(dec);
     const fitWord = fit < 40 ? 'Looks like English' : fit < 90 ? 'Maybe' : 'Not English';
     const keyRow = h('div.key-boxes', ...Array.from({ length: len }, (_, i) => h('button.key-box', { type: 'button', class: [i === col ? 'on' : '', shifts[i] != null ? 'set' : ''].join(' '), 'aria-label': `Column ${i + 1}: ${shifts[i] != null ? A[shifts[i]] : 'not set'}`, onclick: () => { col = i; render(); } }, h('span.kb-l', shifts[i] != null ? A[shifts[i]] : '?'), h('span.kb-n', i + 1))));
-    const turn = (d) => { shifts[col] = mod((shifts[col] ?? 0) + d, 26); haptic(5); api.event('shift'); api.save({ len, shifts }); render(); check(); };
+    const turn = (d) => { shifts[col] = mod((shifts[col] ?? 0) + d, 26); haptic(5); sfx('tick'); api.event('shift'); api.save({ len, shifts }); render(); check(); };
     body.replaceChildren(
       h('section.panel', h('div.panel-head', h('span.eyebrow', `Key: ${len} letters`), h('button.link-btn', { type: 'button', onclick: () => { step = 1; render(); } }, 'Change length')), keyRow),
       h('section.panel',
@@ -189,7 +190,20 @@ export function mount(root, pz, api, saved) {
   }
   render();
 
+  function nudge() {
+    const L = pz.key.length;
+    if (!len) return rep.length ? `Look at ${rep[0].f}: its appearances are ${rep[0].gaps.join(' and ')} letters apart. The key length should divide ${rep[0].gaps.length > 1 ? 'both' : 'that'}, and most of the other gaps too.` : 'There are no long repeats, so use the coincidence test. Look for the first length whose bar stands up near .067.';
+    if (len % L !== 0) return `With ${len} columns the bars never settle into the shape of English. Go back and try another length.`;
+    const i = shifts.findIndex((x, k) => x !== (pz.key.charCodeAt(k % L) - 65));
+    if (i < 0) return 'Every column is right.';
+    col = i; render();
+    const column = [...pz.cipher].filter((_, j) => j % len === i).join('');
+    const top = Object.entries(counts(column)).sort((a, b) => b[1] - a[1])[0][0];
+    return `Column ${i + 1} isn’t right yet. Its commonest letter is ${top}. If that were E, the key letter would be ${A[mod(top.charCodeAt(0) - 69, 26)]}. If T, ${A[mod(top.charCodeAt(0) - 84, 26)]}.`;
+  }
+
   return {
+    nudge,
     hint() {
       const L = pz.key.length;
       if (!len || len % L !== 0) { choose(L); return `The key is ${L} letters long.`; }

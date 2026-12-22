@@ -3,6 +3,7 @@ import { h, lettersOnly, shuffle, pick } from '../util.js';
 import { playfairSquare, playfairDigraphs, playfairPair, playfairRule, playfairEncrypt } from '../crypto.js';
 import { plaintextFor } from '../corpus.js';
 import { haptic } from '../kit.js';
+import { sfx } from '../sound.js';
 
 const KEYWORDS = ['WHEATSTONE', 'PALMERSTON', 'MONARCHY', 'FIELD MARSHAL', 'TRAFALGAR', 'CHARGER', 'BLACKBIRD', 'KINGSTON', 'HARLEQUIN', 'WATERLOO', 'LIGHTHOUSE', 'MARMALADE', 'GUNPOWDER', 'PORTSMOUTH', 'TELEGRAPH', 'SANDHURST', 'NIGHTINGALE', 'WINDSOR CASTLE', 'BUCKINGHAM', 'DREADNOUGHT', 'GIBRALTAR', 'FLANDERS', 'COLDSTREAM', 'PICCADILLY'];
 const GRADE = [{ hide: 4, min: 30, max: 70 }, { hide: 7, min: 40, max: 80 }, { hide: 10, min: 45, max: 90 }];
@@ -60,7 +61,7 @@ export function mount(root, pz, api, saved) {
     const was = user.indexOf(letter);
     if (was >= 0 && pz.hidden.includes(was)) user[was] = null;
     user[selCell] = letter;
-    haptic(); api.event('place');
+    haptic(); sfx('wood'); api.event('place');
     api.save({ user });
     selCell = pz.hidden.find((i) => !user[i]) ?? selCell;
     render(); check();
@@ -101,7 +102,22 @@ export function mount(root, pz, api, saved) {
   }
   render(); check();
 
+  function nudge() {
+    const wrong = pz.hidden.filter((i) => user[i] && user[i] !== pz.sq[i]);
+    if (wrong.length) return `${wrong.length === 1 ? 'One letter is' : `${wrong.length} letters are`} in the wrong cell. Check the order of the alphabet after the keyword.`;
+    const tail = new Set(lettersOnly(pz.keyword).replace(/J/g, 'I')).size; // cells the keyword fills
+    const cell = pz.hidden.filter((i) => !user[i]).sort((a, b) => b - a)[0];
+    if (cell == null) return 'Every cell is filled.';
+    selCell = cell; render();
+    const where = `row ${Math.floor(cell / 5) + 1}, column ${(cell % 5) + 1}`;
+    if (cell < tail) return `The cell at ${where} is part of the keyword. Read the letters around it and guess the word.`;
+    let lo = cell - 1; while (lo >= tail && !user[lo]) lo--;
+    let hi = cell + 1; while (hi < 25 && !user[hi]) hi++;
+    return `The cell at ${where} comes after the keyword, where the alphabet runs in order. Its letter falls ${lo >= tail ? `after ${user[lo]}` : 'near the start of the alphabet'}${hi < 25 ? ` and before ${user[hi]}` : ''}.`;
+  }
+
   return {
+    nudge,
     hint() {
       const wrong = pz.hidden.find((i) => user[i] && user[i] !== pz.sq[i]);
       const target = wrong ?? pz.hidden.find((i) => !user[i]);

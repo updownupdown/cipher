@@ -1,6 +1,7 @@
 // UI pieces shared by the benches and screens.
 import { h, A, clear, reduceMotion } from './util.js';
 import { store } from './store.js';
+import { sfx } from './sound.js';
 
 export const ICON = {
   lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2.2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.5"/></svg>',
@@ -41,6 +42,16 @@ export function toast(msg, { tone = '' } = {}) {
   toastTimer = setTimeout(() => { el.className = 'toast'; }, 2600);
 }
 
+/** Let Android's back gesture close something on top of the page. Returns a function that stops listening. */
+export function onBack(fn) {
+  if (!('CloseWatcher' in window)) return () => {};
+  try {
+    const w = new CloseWatcher();
+    w.onclose = fn;
+    return () => { w.onclose = null; w.destroy(); };
+  } catch (e) { return () => {}; }
+}
+
 /** A bottom sheet. Returns { el, close }. */
 export function sheet(content, { label = 'Details', onClose, wide = false } = {}) {
   const root = document.getElementById('sheet-root');
@@ -48,12 +59,15 @@ export function sheet(content, { label = 'Details', onClose, wide = false } = {}
   const box = h('div.sheet', { role: 'dialog', 'aria-modal': 'true', 'aria-label': label, class: wide ? 'wide' : '' }, h('div.grab', { 'aria-hidden': 'true' }), content);
   const close = () => {
     if (!scrim.isConnected) return;
+    unwatch();
     scrim.classList.add('out'); box.classList.add('out');
     document.removeEventListener('keydown', onKey);
     setTimeout(() => { scrim.remove(); box.remove(); onClose?.(); }, reduceMotion() ? 0 : 220);
   };
   const onKey = (e) => { if (e.key === 'Escape') close(); };
   scrim.addEventListener('click', close);
+  const unwatch = onBack(close);
+  sfx('paper');
   document.addEventListener('keydown', onKey);
   root.append(scrim, box);
   requestAnimationFrame(() => box.querySelector('button, [tabindex]')?.focus({ preventScroll: true }));
@@ -109,12 +123,12 @@ export function keyboard(onKey, { state = () => ({}), extra = [] } = {}) {
   rows.forEach((r, ri) => {
     const row = h('div.key-row', { class: ri === 1 ? 'mid' : '' });
     for (const l of r) {
-      const b = h('button.key', { type: 'button', onclick: () => { haptic(); onKey(l); } }, h('span.key-l', l), h('span.key-sub'));
+      const b = h('button.key', { type: 'button', onclick: () => { haptic(); sfx('key'); onKey(l); } }, h('span.key-l', l), h('span.key-sub'));
       btns[l] = b;
       row.append(b);
     }
     if (ri === 2) for (const x of extra) {
-      row.append(h('button.key.wide', { type: 'button', onclick: () => { haptic(); x.onclick(); }, 'aria-label': x.label, style: { flexGrow: x.span || 1.5 } }, x.icon ? icon(x.icon) : null, x.text ? h('span.key-w', x.text) : null));
+      row.append(h('button.key.wide', { type: 'button', onclick: () => { haptic(); sfx('key'); x.onclick(); }, 'aria-label': x.label, style: { flexGrow: x.span || 1.5 } }, x.icon ? icon(x.icon) : null, x.text ? h('span.key-w', x.text) : null));
     }
     el.append(row);
   });
@@ -140,7 +154,7 @@ export function stepper({ value, min, max, onChange, label, format = (v) => v, w
     if (wrap) nv = ((nv - min + (max - min + 1)) % (max - min + 1)) + min;
     nv = Math.max(min, Math.min(max, nv));
     if (nv === v) return;
-    v = nv; out.textContent = format(v); haptic(6); onChange(v);
+    v = nv; out.textContent = format(v); haptic(6); sfx('tick'); onChange(v);
   };
   const el = h('div.stepper', { role: 'group', 'aria-label': label },
     h('button.step-btn', { type: 'button', 'aria-label': `${label}: less`, onclick: () => set(v - 1) }, icon('left')),

@@ -176,7 +176,24 @@ export function mount(root, pz, api, saved) {
   }
   render(); check();
 
+  function nudge() {
+    const all = Object.keys(pz.truth).map(Number);
+    const ok = (g) => guess[g] && guess[g].kind === pz.truth[g].kind && (pz.truth[g].kind === 'null' || guess[g].v === pz.truth[g].v);
+    const wrong = all.filter((g) => guess[g] && !ok(g)).length;
+    if (wrong) return `${wrong === 1 ? 'One of your symbols is' : `${wrong} of your symbols are`} wrong. Look for words that can’t be English.`;
+    const alone = pz.tokens.find((w) => w.length === 1 && !guess[w[0].g] && pz.truth[w[0].g].kind === 'word');
+    if (alone) { sel = alone[0].g; render(); return 'The symbol now selected stands alone between gaps, so it’s a whole word. Read the words around it.'; }
+    const nulls = all.filter((g) => pz.truth[g].kind === 'null');
+    const found = nulls.filter((g) => guess[g]).length;
+    if (found < nulls.length) return `This letter has ${nulls.length} nulls and you’ve marked ${found}. A null is fairly rare, turns up in the middle of words, and leaves them one letter too long.`;
+    const next = order.find(([g]) => !guess[g]);
+    if (!next) return 'Every symbol is placed.';
+    sel = next[0]; render();
+    return `The nulls and code words are out of the way. The symbol now selected appears ${next[1]} times: start with the commonest English letters you haven’t used.`;
+  }
+
   return {
+    nudge,
     hint() {
       const all = Object.keys(pz.truth).map(Number).sort((a, b) => cnt[b] - cnt[a]);
       const ok = (g) => guess[g] && guess[g].kind === pz.truth[g].kind && (pz.truth[g].kind === 'null' || guess[g].v === pz.truth[g].v);

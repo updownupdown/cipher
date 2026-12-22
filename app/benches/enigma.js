@@ -2,6 +2,7 @@
 import { h, A, mod, randInt, pick, shuffle, groups, reduceMotion } from '../util.js';
 import { makeEnigma } from '../crypto.js';
 import { haptic, icon, bars } from '../kit.js';
+import { sfx } from '../sound.js';
 
 const REPORTS = [
   ['WETTERVORHERSAGE BISKAYA REGEN WIND NORDWEST VIER', 'Weather forecast, Bay of Biscay: rain, wind northwest, force four.'],
@@ -75,11 +76,12 @@ export function mount(root, pz, api, saved) {
   const lamps = h('div.lamps', { 'aria-hidden': 'true' });
   const keys = h('div.ekeys');
   const tapeEl = h('div.tape');
+  const wireEl = h('div.wires');
   root.append(...[
     cribCard,
     placeEl,
     h('section.panel.rotor-panel', h('div.panel-head', h('span.eyebrow', 'Start position'), status), rotorsEl, toolEl),
-    h('details.panel.machine', { open: pz.grade === 0 ? true : null }, h('summary', h('span.eyebrow', 'Try the machine'), h('span.small.mute', 'Type to see the rotors step')), lamps, keys, tapeEl),
+    h('details.panel.machine', { open: pz.grade === 0 ? true : null }, h('summary', h('span.eyebrow', 'Try the machine'), h('span.small.mute', 'Type to follow the current')), lamps, wireEl, keys, tapeEl),
   ].filter(Boolean));
 
   const machine = () => makeEnigma(order);
@@ -93,18 +95,39 @@ export function mount(root, pz, api, saved) {
   function press(c) {
     if (tape.length > 40) tape = '';
     tape += c;
-    haptic(6);
+    haptic(6); sfx('rotor');
+    renderWires(c, machine().run(tape.slice(0, -1), start).pos);
     const out = machine().run(tape, start).out;
     const lit = out[out.length - 1];
     lamps.querySelectorAll('.lamp').forEach((l) => { l.classList.toggle('lit', l.dataset.l === lit); l.classList.toggle('pressed', l.dataset.l === c && l.dataset.l !== lit); });
     renderTape();
+  }
+  /** The current's path for one key press: in through three rotors, round the reflector, and back to a lamp. */
+  function renderWires(c, before) {
+    if (c == null) {
+      wireEl.replaceChildren(h('p.small.wire-note', 'Press a key. The current runs through three rotors, turns round in the reflector, and comes back by a different wire to light a lamp.'));
+      return;
+    }
+    const { path, out, pos } = machine().trace(c, before);
+    const y = (v) => 14 + v * 4;
+    const X = [44, 128, 212, 296]; // left of the left rotor … right of the right rotor
+    const go = `M340 ${y(path[1])}H${X[3]}L${X[2]} ${y(path[2])}L${X[1]} ${y(path[3])}L${X[0]} ${y(path[4])}`;
+    const back = `M${X[0]} ${y(path[4])}C8 ${y(path[4])} 8 ${y(path[5])} ${X[0]} ${y(path[5])}L${X[1]} ${y(path[6])}L${X[2]} ${y(path[7])}L${X[3]} ${y(path[8])}H340`;
+    // Keep the two letters apart when their wires run close together.
+    const push = Math.max(0, 16 - Math.abs(y(path[1]) - y(path[8]))) / 2 * (path[1] <= path[8] ? 1 : -1);
+    const lbl = (x, yy, t, cls) => `<text x="${x}" y="${yy}" class="${cls}">${t}</text>`;
+    wireEl.innerHTML = `<svg viewBox="0 0 372 136" role="img" aria-label="${c} passes through the rotors and comes back as ${out}">
+      <rect x="4" y="6" width="34" height="116" rx="8" class="wr-box"/>${lbl(21, 133, 'Reflector', 'wr-cap')}
+      ${[0, 1, 2].map((i) => `<rect x="${X[i]}" y="6" width="${X[i + 1] - X[i]}" height="116" rx="6" class="wr-box"/>${lbl((X[i] + X[i + 1]) / 2, 133, `${order[i]} at ${A[pos[i]]}`, 'wr-cap')}`).join('')}
+      <path d="${go}" pathLength="1" class="wr-go"/><path d="${back}" pathLength="1" class="wr-back"/>
+      ${lbl(356, y(path[1]) + 5 - push, c, 'wr-in')}${lbl(356, y(path[8]) + 5 + push, out, 'wr-out')}</svg>`;
   }
   function renderTape() {
     const res = machine().run(tape, start);
     tapeEl.replaceChildren(
       h('div.tape-row', h('span.tape-l', 'In'), h('span.tape-t', tape.slice(-18) || '—')),
       h('div.tape-row', h('span.tape-l', 'Out'), h('span.tape-t.out', res.out.slice(-18) || '—')),
-      h('div.tape-row', h('span.tape-l', 'Rotors now'), h('span.tape-t', res.pos.map((v) => A[v]).join(' ')), tape ? h('button.link-btn', { type: 'button', onclick: () => { tape = ''; lamps.querySelectorAll('.lit').forEach((l) => l.classList.remove('lit')); renderTape(); } }, 'Clear') : null),
+      h('div.tape-row', h('span.tape-l', 'Rotors now'), h('span.tape-t', res.pos.map((v) => A[v]).join(' ')), tape ? h('button.link-btn', { type: 'button', onclick: () => { tape = ''; lamps.querySelectorAll('.lit').forEach((l) => l.classList.remove('lit', 'pressed')); renderWires(null); renderTape(); } }, 'Clear') : null),
     );
   }
 
@@ -112,7 +135,7 @@ export function mount(root, pz, api, saved) {
     if (pz.known[i] || done || busy) return;
     moved = { i, dir: v > start[i] ? 'fwd' : 'back' };
     start = start.slice(); start[i] = mod(v, 26);
-    haptic(5); api.event('turn'); api.save({ order, start, at });
+    haptic(5); sfx('rotor'); api.event('turn'); api.save({ order, start, at });
     render();
   }
 
@@ -167,10 +190,26 @@ export function mount(root, pz, api, saved) {
     rotorsEl.replaceChildren(...start.map((v, i) => h('div.rotor', { class: pz.known[i] ? 'known' : '' },
       h('span.rotor-name', `${['Left', 'Middle', 'Right'][i]} · ${order[i]}`),
       h('button.rb', { type: 'button', disabled: pz.known[i] || null, 'aria-label': `${['Left', 'Middle', 'Right'][i]} rotor back one`, onclick: () => setRotor(i, start[i] - 1) }, icon('up')),
-      h('div.window', { class: moved && moved.i === i ? `tick-${moved.dir}` : '' }, h('span.w-prev', A[mod(v - 1, 26)]), h('span.w-cur', A[v]), h('span.w-next', A[mod(v + 1, 26)])),
+      h('div.window', { dataset: { rotor: i }, class: moved && moved.i === i ? `tick-${moved.dir}` : '' }, h('span.w-prev', A[mod(v - 1, 26)]), h('span.w-cur', A[v]), h('span.w-next', A[mod(v + 1, 26)])),
       h('button.rb', { type: 'button', disabled: pz.known[i] || null, 'aria-label': `${['Left', 'Middle', 'Right'][i]} rotor forward one`, onclick: () => setRotor(i, start[i] + 1) }, icon('down')),
       pz.known[i] ? h('span.rotor-lock', icon('lock'), 'known') : h('span.rotor-lock.free', 'find it'))));
   }
+
+  // Swipe a window to roll its rotor.
+  let roll = null;
+  rotorsEl.addEventListener('pointerdown', (e) => {
+    const w = e.target.closest('.window');
+    if (!w || pz.known[+w.dataset.rotor]) return;
+    roll = { i: +w.dataset.rotor, y: e.clientY };
+    rotorsEl.setPointerCapture(e.pointerId);
+  });
+  rotorsEl.addEventListener('pointermove', (e) => {
+    if (!roll) return;
+    const n = Math.trunc((roll.y - e.clientY) / 20);
+    if (n) { roll.y -= n * 20; setRotor(roll.i, start[roll.i] + n); }
+  });
+  const endRoll = () => { roll = null; };
+  rotorsEl.addEventListener('pointerup', endRoll); rotorsEl.addEventListener('pointercancel', endRoll);
 
   function sweepRight() {
     const counts = [];
@@ -204,7 +243,7 @@ export function mount(root, pz, api, saved) {
   async function runBombe() {
     if (busy || at == null) return;
     busy = true; renderTools();
-    api.event('bombe');
+    api.event('bombe'); if (!reduceMotion()) sfx('bombe');
     const out = toolEl.querySelector('.bombe-out');
     const drums = h('div.drums', ...[0, 1, 2].map(() => h('span.drum', 'A')));
     out.replaceChildren(drums, h('p.small.mute.center', `Testing 17,576 positions on ${order.join(' · ')}…`));
@@ -256,12 +295,19 @@ export function mount(root, pz, api, saved) {
     check(match);
   }
   buildMachine();
+  renderWires(null);
   render();
 
   return {
-    hint(n) {
+    nudge() {
+      if (placing && at == null) return 'Slide WETTER along the intercept. Enigma never enciphers a letter as itself, so any place where a letter sits under itself is ruled out.';
+      if (placing && at !== pz.cribAt) return 'If no wheel order gives a stop that reads, the crib may be in the wrong place. The header before the weather is a word or two long.';
+      if (placing) return 'Run the bombe on each wheel order. A wrong order usually gives no stop at all.';
+      if (pz.grade === 1) return 'Turn the middle rotor one step at a time and watch the bars. At the right position one bar shoots up to 6.';
+      return 'At the right setting all six crib letters line up at once. A wrong rotor scrambles every letter, so 2 of 6 is no warmer than 0. There are only 26 positions: go through them in order.';
+    },
+    hint() {
       if (placing && at !== pz.cribAt) { at = pz.cribAt; slide = at; api.save({ order, start, at }); render(); return `The weather starts at letter ${at + 1}.`; }
-      if (n === 0 && !placing) return 'At the right setting all six crib letters line up at once. One wrong rotor scrambles every letter, so a near miss looks no better than a far one.';
       if (pz.candidates && order.join() !== pz.order.join()) { order = pz.order; render(); return `The wheel order is ${pz.order.join(' · ')}.`; }
       const i = [2, 1, 0].find((k) => !pz.known[k] && start[k] !== pz.start[k]);
       if (i == null) return 'The rotors are right.';

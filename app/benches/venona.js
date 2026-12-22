@@ -4,6 +4,7 @@ import { PAD, padClean, padEncrypt, randomPad, dragCrib } from '../crypto.js';
 import { dispatch } from '../corpus.js';
 import { englishScore } from '../english.js';
 import { haptic, icon, sheet } from '../kit.js';
+import { sfx } from '../sound.js';
 
 const GRADE = [{ len: [32, 42], clue: 2 }, { len: [44, 58], clue: 1 }, { len: [58, 74], clue: 0 }];
 
@@ -62,7 +63,7 @@ export function mount(root, pz, api, saved) {
   const status = h('div.status-line', { 'aria-live': 'polite' });
   const cables = h('div.cables');
   const input = h('input.crib-in', { type: 'text', value: crib, autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', 'aria-label': 'Crib', oninput: (e) => { crib = e.target.value.toUpperCase().replace(/[^A-Z ]/g, ''); e.target.value = crib; at = Math.min(at, Math.max(0, pz.n - crib.length)); slider.max = Math.max(0, pz.n - crib.length); api.event('type'); render(); } });
-  const slider = h('input.range', { type: 'range', min: 0, max: Math.max(0, pz.n - crib.length), value: 0, 'aria-label': 'Crib position', oninput: (e) => { at = +e.target.value; haptic(3); api.event('drag'); render(); } });
+  const slider = h('input.range', { type: 'range', min: 0, max: Math.max(0, pz.n - crib.length), value: 0, 'aria-label': 'Crib position', oninput: (e) => { at = +e.target.value; haptic(3); sfx('tick'); api.event('drag'); render(); } });
   const rowSeg = h('div.seg.small', h('button.seg-btn', { type: 'button', onclick: () => { row = 0; render(); } }, 'In cable A'), h('button.seg-btn', { type: 'button', onclick: () => { row = 1; render(); } }, 'In cable B'));
   const best = h('div.best');
   const keepBtn = h('button.btn.primary', { type: 'button', onclick: keep }, 'Keep');
@@ -85,7 +86,7 @@ export function mount(root, pz, api, saved) {
       const j = at + i;
       known[j] = row === 0 ? crib[i] : dragCrib(pz.c1, pz.c2, crib[i], j, false);
     }
-    haptic(12); api.event('keep'); api.save({ known, crib });
+    haptic(12); sfx('wood'); api.event('keep'); api.save({ known, crib });
     render(); check();
   }
 
@@ -147,7 +148,23 @@ export function mount(root, pz, api, saved) {
   }
   render(); check();
 
+  function nudge() {
+    const wrong = known.filter((x, j) => x != null && x !== pz.p1[j]).length;
+    if (wrong) return `${wrong} ${wrong === 1 ? 'place is' : 'places are'} wrong. Look for a stretch where one cable reads well and the other doesn’t, and forget it.`;
+    for (const w of [' THE ', ' WILL ', ' AND ', ' AT ', ' TO ', ' HIM ']) {
+      for (const [r, p] of [pz.p1, pz.p2].entries()) {
+        const j = p.indexOf(w);
+        if (j < 0 || ![...w].some((_, i) => known[j + i] == null)) continue;
+        return `“${w.trim().toLowerCase()}”, with a space on each side, is hiding in cable ${r ? 'B' : 'A'} somewhere you haven’t read. Slide it along and watch the other cable for real words.`;
+      }
+    }
+    const gap = known.findIndex((x) => x == null);
+    if (gap < 0) return 'Every place is read.';
+    return `Look at the edge of what you know near place ${gap + 1}. Guess how that word ends, and type the whole word as your crib.`;
+  }
+
   return {
+    nudge,
     hint() {
       // Reveal the next unknown word of cable A.
       const i = known.findIndex((x, j) => x !== pz.p1[j]);
