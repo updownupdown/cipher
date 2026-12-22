@@ -197,4 +197,18 @@ export function sparks(anchor) {
   setTimeout(() => layer.remove(), 1100);
 }
 
+/** One question. Calls done(right) once it's answered; the explanation stays on screen. */
+export function question(item, done) {
+  const opts = item.o.map((t, i) => ({ t, right: i === 0 })).sort(() => Math.random() - 0.5);
+  const why = h('p.q-why', { 'aria-live': 'polite' });
+  const btns = opts.map((o) => h('button.btn.q-opt', { type: 'button', onclick: () => {
+    btns.forEach((b, i) => { b.disabled = true; if (opts[i].right) b.classList.add('right'); });
+    if (!o.right) btns[opts.indexOf(o)].classList.add('miss');
+    haptic(o.right ? 12 : 25); sfx(o.right ? 'right' : 'wrong');
+    why.append(h('b', o.right ? 'Right. ' : 'Not quite. '), item.why);
+    done(o.right);
+  } }, o.t));
+  return h('div.q', h('p.q-text', item.q), h('div.q-opts', ...btns), why);
+}
+
 export { clear };

@@ -221,3 +221,14 @@ export function dragCrib(c1, c2, crib, at, inFirst = true) {
   }
   return out;
 }
+
+// ---------- Public keys (small enough to break by hand) ----------
+export function modpow(b, e, n) { let r = 1; b %= n; while (e > 0) { if (e & 1) r = (r * b) % n; b = (b * b) % n; e >>= 1; } return r; }
+export function primesUpTo(n) { const out = []; for (let i = 2; i <= n; i++) if (out.every((p) => i % p)) out.push(i); return out; }
+export function rsaKey(p, q) {
+  const n = p * q, phi = (p - 1) * (q - 1);
+  const e = [17, 5, 7, 11, 13, 19, 23, 29, 31, 37].find((x) => phi % x);
+  let d = 1;
+  while ((d * e) % phi !== 1) d++;
+  return { n, phi, e, d };
+}

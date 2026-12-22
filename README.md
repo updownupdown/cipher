@@ -14,6 +14,9 @@ Live at https://updownupdown.github.io/cipher/
 8. **ADFGVX** (1918): restore the column transposition under a captured checkerboard.
 9. **Enigma** (1940): set the rotors against a crib, then run the bombe.
 10. **Venona** (1946): drag cribs across two messages that reused one pad.
+11. **Keys in the open** (1976): agree on a secret in public, then factor a small RSA key.
+
+Each chapter opens with a hands-on step: hide a word with that era's tool, then read one.
 
 Plus a daily intercept (missed days stay playable), three grades of practice per chapter, a debrief after each case, seals and ranks to earn, a workshop for enciphering your own messages and studying any ciphertext, light and dark themes, and a record of your solves. Plaintexts are public-domain passages or invented dispatches, each labelled. Everything is stored on the device; export and import are on the Record page.
 

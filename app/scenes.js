@@ -70,6 +70,13 @@ export const SCENE = {
      <rect x="48" y="134" width="2" height="13" fill="#F7C968"/><rect x="286" y="132" width="17" height="2" fill="#F7C968"/><path d="M325 156v-20h13v20z" fill="#F7C968"/><path d="M325 156h13l22 24h-52z" fill="#F7C968" opacity=".16"/>
      <path d="M0 158q200-8 400 0v22H0z" fill="#050F0D"/>${tree(178, 164, 1.15, '#050F0D')}${tree(212, 166, .85, '#050F0D')}
      <g fill="#050F0D"><path d="M300 178v-15q0-7 6-7t6 7v15z"/><circle cx="306" cy="151" r="4.2"/></g>`) },
+  publickey: { caption: 'Stanford, California, 1976', svg: wrap('publickey', ['#1E1B3A', '#7C3F63', '#F0A27A'],
+    `${stars(12, 6, 40)}<circle cx="96" cy="118" r="40" fill="#FFD9A0" opacity=".2"/><circle cx="96" cy="118" r="22" fill="#FFE1AE"/>
+     <path d="M0 128q70-34 150-16t130-14 120 18v64H0z" fill="#6A3A5C"/>
+     <g fill="#3A2144"><rect x="286" y="50" width="34" height="96"/><rect x="291" y="36" width="24" height="16"/><path d="M291 37a12 12 0 0 1 24 0z"/><rect x="301.5" y="16" width="3" height="12"/></g>${win(297, 62, 4, 8)}${win(306, 78, 4, 8)}${win(297, 94, 4, 8)}
+     <path d="M110 118h196l10 14H100z" fill="#A6483C"/><path d="M174 96h64l12 24h-88z" fill="#A6483C"/><rect x="106" y="131" width="204" height="35" fill="#D9A877"/>${range(8, (i) => `<path d="M${114 + i * 24.5} 166v-18a8.5 8.5 0 0 1 17 0v18z" fill="#3A2144"/>`)}
+     <path d="M0 164h400v16H0z" fill="#1E1230"/>
+     ${[[36, 168, 1], [72, 170, .75], [350, 168, 1.05], [382, 170, .8]].map(([x, y, s]) => `<g transform="translate(${x} ${y}) scale(${s})" stroke="#1E1230" fill="none" stroke-linecap="round"><path d="M0 0v-74" stroke-width="5"/><path d="M0-74q-14-10-24 6M0-74q-6-18-20-14M0-74q6-18 20-14M0-74q14-10 24 6M0-74q-10 2-10 18M0-74q10 2 10 18" stroke-width="4.5"/></g>`).join('')}`) },
   venona: { caption: 'Arlington Hall, Virginia, in winter', svg: wrap('venona', ['#141A2B', '#3A4866', '#A08E9E'],
     `<path d="M0 126q110-26 210-10t190-12v76H0z" fill="#29344D"/>
      <g fill="#DED9DC"><rect x="112" y="90" width="176" height="56"/><path d="M152 80h96v66h-96z"/></g><path d="M144 82l56-26 56 26z" fill="#F4F0EF"/><path d="M106 91h46v-5h-42zM248 91h46l-4-5h-42z" fill="#F4F0EF"/>

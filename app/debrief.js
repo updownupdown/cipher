@@ -50,12 +50,17 @@ export const DEBRIEF = {
     { q: 'What happens if two messages use the same pad page?', o: ['Subtracting one from the other cancels the pad', 'Both become random', 'The second erases the first'], why: 'What is left mixes only the two plain messages, and both of those are language you can guess at.' },
     { q: 'You try “ the ” in cable A and cable B shows “XQJKZ”. What does that mean?', o: ['The guess is wrong at that place', 'Cable B uses a different pad', 'You have found the key'], why: 'A right guess in one cable makes readable text in the other. Gibberish rules the place out.' },
   ],
+  publickey: [
+    { q: 'What problem do public keys solve?', o: ['Sharing a key without meeting first', 'Making messages shorter', 'Hiding that a message was sent'], why: 'Every earlier cipher needed both sides to hold the same secret beforehand. Here the locking key can be printed in a magazine.' },
+    { q: 'Why is RSA hard to break?', o: ['Undoing a multiplication of two big primes is very slow', 'The public key is kept secret', 'It changes key with every letter'], why: 'Multiplying two primes is quick. Finding them again from the product is not, once they are hundreds of digits long.' },
+    { q: 'You and Bob agree on a number in the open. What does an eavesdropper never hear?', o: ['How many times each of you multiplied', 'The size of the clock', 'The numbers you send each other'], why: 'The clock, the multiplier and both results are public. The two secret counts never leave home.' },
+  ],
 };
 
-/** Ranks, by seals earned out of 60. */
+/** Ranks, by seals earned out of 66. */
 export const RANKS = [
   [0, 'Recruit'], [1, 'Junior clerk'], [4, 'Cipher clerk'], [9, 'Decipherer'], [16, 'Cryptanalyst'],
-  [26, 'Senior cryptanalyst'], [38, 'Head of section'], [50, 'Chief codebreaker'], [60, 'Master of the Black Chamber'],
+  [26, 'Senior cryptanalyst'], [38, 'Head of section'], [50, 'Chief codebreaker'], [66, 'Master of the Black Chamber'],
 ];
 export function rankFor(seals) {
   let i = 0;

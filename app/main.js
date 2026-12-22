@@ -2,9 +2,11 @@
 import { h, clear, seeded, hashStr, dayKey, dayFromKey, addDays, fmtTime, fmtDate, plural, reduceMotion, lettersOnly, groups } from './util.js';
 import { CHAPTERS, byId, GRADES, EPILOGUE } from './chapters.js';
 import { store } from './store.js';
-import { icon, sheet, toast, coach, sparks, haptic } from './kit.js';
+import { icon, sheet, toast, coach, sparks, haptic, question } from './kit.js';
 import { sfx } from './sound.js';
 import { SCENE } from './scenes.js';
+import { tryIt } from './tryit.js';
+import { glyphSvg } from './benches/nomenclator.js';
 import { DEBRIEF, rankFor } from './debrief.js';
 import { sourceLine } from './corpus.js';
 import { EMBLEM } from './art.js';
@@ -170,7 +172,7 @@ route(/^#\/$/, () => {
       open ? emblem(c.id, 'tl-emblem') : icon('lock', 'ic lockic'))));
   }
   const epi = brokenCount() === total;
-  timeline.append(h('li', h(epi ? 'a.tl-row' : 'div.tl-row', epi ? { href: '#/epilogue' } : { class: 'dim' }, h('span.tl-dot', { class: epi ? 'done' : 'locked' }), h('span.tl-body', h('span.tl-top', h('span.tl-year', EPILOGUE.year)), h('span.tl-title', 'Epilogue: ' + EPILOGUE.title), h('span.tl-sub', epi ? 'Public keys' : 'After the last chapter')), epi ? icon('chev', 'ic chev') : null)));
+  timeline.append(h('li', h(epi ? 'a.tl-row' : 'div.tl-row', epi ? { href: '#/epilogue' } : { class: 'dim' }, h('span.tl-dot', { class: epi ? 'done' : 'locked' }), h('span.tl-body', h('span.tl-top', h('span.tl-year', EPILOGUE.year)), h('span.tl-title', 'Epilogue: ' + EPILOGUE.title), h('span.tl-sub', epi ? 'Where it leaves us' : 'After the last chapter')), epi ? icon('chev', 'ic chev') : null)));
 
   page('chamber',
     h('header.page-head', h('div.head-row', h('div.brand', icon('lock'), h('span', 'Cipher')), h('a.rank-chip', { href: '#/record' }, rankFor(sealCount()).name)), rankBar()),
@@ -231,12 +233,14 @@ route(/^#\/chapter\/(\w+)$/, (id) => {
   page(null,
     h('header.scene-head', sceneArt(id), h('a.back.on-scene', { href: '#/' }, icon('back'), 'Chamber'), h('span.scene-cap', SCENE[id].caption)),
     h('div.ch-hero', h('div.ch-hero-t', h('span.eyebrow.accent', `Chapter ${c.n} · ${c.year} · ${c.place}`), h('h1.title', c.title)), emblem(c.id, 'hero-emblem')),
-    h('div.story', ...c.story.map((p) => h('p', p))),
-    h('section.card.tool-card', h('span.eyebrow', 'Your tool'), h('h2.card-title', c.tool), h('p.small', c.toolText)),
+    h('p.ch-lead', c.lead),
+    tryIt(id, glyphSvg),
     h('section.card.case-card', { class: broken ? 'broken' : '' },
       h('div.head-row', h('span.eyebrow', broken ? 'The case · broken' : 'The case'), broken ? h('span.small.good', icon('check', 'ic inline'), fmtDate(st.caseSolved)) : null),
       h('p', c.caseIntro),
       h('a.btn.wide', { href: `#/play/${id}/case`, class: broken ? '' : 'primary' }, broken ? 'Read it again' : store.saved(`${id}:case`) ? 'Resume the case' : 'Open the case')),
+    h('section.section', h('h2.eyebrow', 'The story'), h('div.story', ...c.story.map((p) => h('p', p)))),
+    h('section.card.tool-card', h('span.eyebrow', 'Your tool'), h('h2.card-title', c.tool), h('p.small', c.toolText)),
     practice,
     broken ? h('section.after', h('span.eyebrow', 'What happened next'), h('p', c.after)) : null,
     broken ? h('a.next-ch.debrief-link', { href: `#/debrief/${id}` }, h('span.small.mute', score ? `Debrief · best ${score} of 3` : 'Debrief · three questions'), h('span.next-t', score === 3 ? 'All answered. Go again?' : 'What did you learn?'), icon('chev')) : null,
@@ -247,20 +251,6 @@ route(/^#\/chapter\/(\w+)$/, (id) => {
 });
 
 // ---------- Debrief ----------
-/** One question. Calls done(right) once it's answered; the explanation stays on screen. */
-function question(item, done) {
-  const opts = item.o.map((t, i) => ({ t, right: i === 0 })).sort(() => Math.random() - 0.5);
-  const why = h('p.q-why', { 'aria-live': 'polite' });
-  const btns = opts.map((o) => h('button.btn.q-opt', { type: 'button', onclick: () => {
-    btns.forEach((b, i) => { b.disabled = true; if (opts[i].right) b.classList.add('right'); });
-    if (!o.right) btns[opts.indexOf(o)].classList.add('miss');
-    haptic(o.right ? 12 : 25); sfx(o.right ? 'right' : 'wrong');
-    why.append(h('b', o.right ? 'Right. ' : 'Not quite. '), item.why);
-    done(o.right);
-  } }, o.t));
-  return h('div.q', h('p.q-text', item.q), h('div.q-opts', ...btns), why);
-}
-
 route(/^#\/debrief\/(\w+)$/, (id) => {
   const c = byId[id];
   if (!c || !DEBRIEF[id] || !(store.isBroken(id) || store.pref('openAll', false))) return go('#/', true);

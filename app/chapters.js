@@ -4,6 +4,7 @@ export const GRADES = ['I', 'II', 'III'];
 
 export const CHAPTERS = [
   {
+    lead: 'A Spartan admiral wears a strip of leather as a belt. It is covered in letters that say nothing, until he winds it round a rod.',
     id: 'scytale', bench: 'scytale', year: 'c. 405 BC', place: 'Sparta', title: 'The Spartan scytale', short: 'Wind the strip on the right rod',
     tool: 'The rod', toolText: 'Change the rod’s thickness: how many letters go round it in one turn. At the right thickness the lines read.',
     story: [
@@ -17,6 +18,7 @@ export const CHAPTERS = [
     grades: ['Short strips, readable rows glow', 'Longer strips, rods up to 9 letters', 'Long strips, rods up to 12, no help'],
   },
   {
+    lead: 'Julius Caesar wrote his private letters three places along the alphabet. It worked for as long as nobody thought to count back.',
     id: 'caesar', bench: 'shift', year: 'c. 50 BC', place: 'Rome', title: 'Caesar’s shift', short: 'Turn the wheel until it reads',
     tool: 'The cipher wheel', toolText: 'Turn the inner ring. Each turn shifts every letter of the message by one. There are only 25 shifts to try.',
     story: [
@@ -30,6 +32,7 @@ export const CHAPTERS = [
     grades: ['Short messages with spaces', 'Longer messages, any shift', 'Letters run together in fives'],
   },
   {
+    lead: 'Shuffle the whole alphabet and there are too many keys to try. A scholar in Baghdad found he didn’t need to try any.',
     id: 'kindi', bench: 'substitution', year: 'c. 850', place: 'Baghdad', title: 'Al-Kindi counts letters', short: 'Frequency analysis',
     tool: 'Frequency bars', toolText: 'Tap a cipher letter, then the plain letter you think it hides. The bars show which letters are commonest. In English that’s usually E, T, A and O.',
     story: [
@@ -44,6 +47,7 @@ export const CHAPTERS = [
     grades: ['Spaces kept, two letters given', 'Spaces kept, nothing given', 'No spaces: letters in fives'],
   },
   {
+    lead: 'A captive queen, a plot, and letters hidden in beer barrels. Mary trusted her cipher with her life.',
     id: 'babington', bench: 'nomenclator', year: '1586', place: 'Chartley Hall', title: 'The Babington plot', short: 'Symbols, code words and nulls',
     tool: 'The nomenclator', toolText: 'Symbols stand for letters, a few stand for whole words, and some are nulls that mean nothing. Mark the nulls, name the words, and count the rest.',
     story: [
@@ -58,6 +62,7 @@ export const CHAPTERS = [
     grades: ['Two nulls, four code words', 'Four nulls, six code words', 'Five nulls, eight code words'],
   },
   {
+    lead: 'For three centuries this was the cipher nobody could break. Its flaw was a keyword that kept coming round.',
     id: 'vigenere', bench: 'vigenere', year: '1863', place: 'Prussia', title: 'Kasiski breaks the Vigenère', short: 'Find the key length, then the shifts',
     tool: 'The spacing finder', toolText: 'Repeated fragments sit a multiple of the key length apart. Pick the length the spacings agree on, then line up each column’s letters with English.',
     story: [
@@ -72,6 +77,7 @@ export const CHAPTERS = [
     grades: ['Keys of 3 or 4 letters', 'Keys of 5 or 6 letters', 'Keys of 7 to 9 letters'],
   },
   {
+    lead: 'Letters travel in pairs across a square you can carry in your head. It served from the Boer War to a wrecked torpedo boat in the Pacific.',
     id: 'playfair', bench: 'playfair', year: '1914', place: 'Fort Leavenworth', title: 'Playfair falls', short: 'Rebuild the 5 × 5 square',
     tool: 'The square', toolText: 'Letters go in pairs. Same row: take the letter to the left. Same column: the one above. Otherwise: the other two corners of their rectangle. Fill the missing cells until it reads.',
     story: [
@@ -86,6 +92,7 @@ export const CHAPTERS = [
     grades: ['Four cells missing', 'Seven cells missing', 'Ten cells missing'],
   },
   {
+    lead: 'A telegram of plain numbers, each one a word in a book you’ve never seen. Reading it helped to bring America into a war.',
     id: 'zimmermann', bench: 'codebook', year: '1917', place: 'Room 40, London', title: 'The Zimmermann telegram', short: 'Rebuild the codebook',
     tool: 'Codebook fragments', toolText: 'Each number stands for a word. In this codebook numbers run in alphabetical order, so a missing word must fall between its neighbours in the dictionary.',
     story: [
@@ -100,6 +107,7 @@ export const CHAPTERS = [
     grades: ['A few missing groups', 'About a third missing', 'Half the groups missing'],
   },
   {
+    lead: 'Six letters, two ciphers stacked, and an attack coming. Paris had days to find out where.',
     id: 'adfgvx', bench: 'adfgvx', year: '1918', place: 'Paris', title: 'ADFGVX', short: 'Put the columns back in order',
     tool: 'Column shuffler', toolText: 'Each letter became a pair of A D F G V X, then the pairs were written in rows and sent column by column in keyword order. Swap the columns until the pairs read.',
     story: [
@@ -114,6 +122,7 @@ export const CHAPTERS = [
     grades: ['Four columns', 'Six columns', 'Eight columns'],
   },
   {
+    lead: 'Every key press turns the wheels, so pressing one letter over and over lights different lamps. But the operators sent the weather every morning.',
     id: 'enigma', bench: 'enigma', year: '1940', place: 'Bletchley Park', title: 'Enigma', short: 'A crib and the bombe',
     tool: 'The rotor bench', toolText: 'Set the rotors so the crib, a word you expect in the message, enciphers to the intercept. Every key press turns the rotors, so the same letter never enciphers the same way twice.',
     story: [
@@ -128,6 +137,7 @@ export const CHAPTERS = [
     grades: ['Only the right rotor unknown', 'Middle and right rotors unknown', 'All three rotors: run the bombe'],
   },
   {
+    lead: 'The one cipher that can’t be broken, if you use each page once. Somebody printed the pages twice.',
     id: 'venona', bench: 'venona', year: '1946', place: 'Arlington Hall', title: 'Venona', short: 'Drag a crib across a reused pad',
     tool: 'The crib dragger', toolText: 'Two messages used the same pad. Guess a word in one, slide it along, and the other message shows through. Keep what reads as English.',
     story: [
@@ -141,17 +151,34 @@ export const CHAPTERS = [
     tips: ['Try a common word with its spaces, like “ the ”, and slide it along.', 'Keep only places where the other cable shows real letters or words.', 'Extend fragments: guess how a word ends, and the other cable fills in too.'],
     grades: ['Short cables', 'Longer cables', 'Long cables, fewer clues'],
   },
+  {
+    lead: 'Two strangers agree on a secret while everyone listens. Then a lock that anyone can close, and only a pair of prime numbers can open.',
+    id: 'publickey', bench: 'publickey', year: '1976', place: 'Stanford', title: 'Keys in the open', short: 'Agree in public, then factor the lock',
+    tool: 'The factoring table', toolText: 'The public key is two primes multiplied together. Divide it by primes until nothing is left over, and the private key follows.',
+    story: [
+      'Every cipher so far shares one weakness: both sides need the same secret key, and the key has to travel. In 1976 Whitfield Diffie and Martin Hellman, at Stanford, published a way for two strangers to agree on a key in the open.',
+      'In 1977 Ron Rivest, Adi Shamir and Leonard Adleman published RSA. The key that locks is public, and only the key that unlocks is secret. The lock is two large primes multiplied together: easy to make, and very hard to take apart.',
+      'At GCHQ, James Ellis, Clifford Cocks and Malcolm Williamson had found the same ideas a few years earlier. Their work stayed classified until 1997.',
+      'In August 1977 Martin Gardner’s column in Scientific American printed a message locked with a 129-digit number, and a prize of $100 for reading it.',
+      'The numbers here are small enough to break by hand, and each letter is locked by itself. Real RSA uses numbers hundreds of digits long and never works letter by letter.',
+    ],
+    caseIntro: 'The 1977 challenge message, under a much smaller lock. First agree on a secret of your own, then break in.',
+    after: 'The 129-digit number held until 1994, when more than 600 volunteers with about 1,600 machines factored it over some six months. The message was “The magic words are squeamish ossifrage”. They gave the $100 to the Free Software Foundation.',
+    tips: ['One of the two primes is never bigger than the square root of the public number.', 'If the two primes are close in size, both sit near that square root. Start there.', 'Once you have both primes, everything else is arithmetic.'],
+    grades: ['Small primes, a short list', 'Bigger primes, a longer list', 'Big primes that sit close together'],
+  },
 ];
 
 export const byId = Object.fromEntries(CHAPTERS.map((c, i) => [c.id, { ...c, n: i + 1 }]));
 CHAPTERS.forEach((c, i) => { c.n = i + 1; });
 
 export const EPILOGUE = {
-  title: 'After the pad',
-  year: '1976',
+  title: 'The old lessons hold',
+  year: 'Today',
   paragraphs: [
-    'Every cipher in this book shares one weakness: both sides need the same secret key, and the key has to travel. In 1976 Whitfield Diffie and Martin Hellman published a way for two strangers to agree on a key in the open. In 1977 Ron Rivest, Adi Shamir and Leonard Adleman published RSA, where the key that locks is public and only the key that unlocks is secret.',
-    'At GCHQ, James Ellis, Clifford Cocks and Malcolm Williamson had found the same ideas a few years earlier. Their work stayed classified until 1997.',
-    'Today’s ciphers are not broken by counting letters. They fail the way Venona’s did: through reused keys, careless operators and predictable messages. The old lessons hold.',
+    'You have come from a strip of leather to a pair of prime numbers, across nearly twenty-four centuries.',
+    'Today’s ciphers are not broken by counting letters. They fail the way Venona’s did: through reused keys, careless operators and predictable messages.',
+    'The next chapter is already being written. In 1994 Peter Shor showed that a large enough quantum computer could factor numbers quickly, and in 2024 the United States published its first standards for ciphers designed to resist one.',
+    'Somebody will call those unbreakable too. You know what to look for.',
   ],
 };
