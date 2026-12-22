@@ -303,9 +303,9 @@ function rankBar() {
 route(/^#\/epilogue$/, () => {
   page(null,
     h('header.page-head', h('a.back', { href: '#/' }, icon('back'), 'Chamber')),
-    h('div.ch-hero', h('span.eyebrow.accent', `Epilogue · ${EPILOGUE.year}`), h('h1.title', EPILOGUE.title)),
+    h('div.ch-hero', h('div', h('span.eyebrow.accent', `Epilogue · ${EPILOGUE.year}`), h('h1.title', EPILOGUE.title))),
     h('div.story', ...EPILOGUE.paragraphs.map((p) => h('p', p))),
-    h('section.card.pad', h('p', 'Every chapter stays open for fresh intercepts, and the daily intercept draws from all of them.'), h('a.btn.wide.primary', { href: '#/daily' }, 'Today’s intercept')));
+    h('section.card.pad.stack-sm.epi-card', h('p', 'Every chapter stays open for fresh intercepts, and the daily intercept draws from all of them.'), h('a.btn.wide.primary', { href: '#/daily' }, 'Today’s intercept')));
 });
 
 // ---------- Bench ----------

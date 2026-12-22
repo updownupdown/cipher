@@ -101,7 +101,7 @@ export function coach(steps) {
 
 /** Bars for letter counts. items: [{ label, value, tone }], tones: '', 'on', 'set', 'ref'. */
 export function bars(items, { height = 64, ref = null, labels = true, onPick } = {}) {
-  const max = Math.max(1, ...items.map((x) => x.value), ...(ref ? ref.map((x) => x.value) : []));
+  const max = Math.max(...items.map((x) => x.value), ...(ref ? ref.map((x) => x.value) : [])) || 1; // values may be counts or fractions
   const el = h('div.bars', { style: { height: `${height + (labels ? 32 : 0)}px` } });
   items.forEach((x, i) => {
     const col = h(onPick ? 'button.bar-col' : 'div.bar-col', onPick ? { type: 'button', onclick: () => onPick(x, i), 'aria-label': `${x.label}: ${x.value}` } : null);

@@ -1,6 +1,6 @@
 // Cipher's offline worker. Cache first, so the app opens at once with or without a connection.
 // VERSION is a hash of the files (scripts/sw-files.py); a new one makes phones fetch the new app.
-const VERSION = 'cipher-713571143185';
+const VERSION = 'cipher-ba71f8d7ac42';
 const FILES = ['./index.html', './manifest.webmanifest', './app/art.js', './app/benches/adfgvx.js', './app/benches/codebook.js', './app/benches/enigma.js', './app/benches/nomenclator.js', './app/benches/playfair.js', './app/benches/scytale.js', './app/benches/shift.js', './app/benches/substitution.js', './app/benches/venona.js', './app/benches/vigenere.js', './app/chapters.js', './app/corpus.js', './app/crypto.js', './app/debrief.js', './app/english.js', './app/kit.js', './app/main.js', './app/scenes.js', './app/sound.js', './app/store.js', './app/styles.css', './app/util.js', './app/words.js', './app/workshop.js', './icons/apple-touch-icon.png', './icons/favicon-64.png', './icons/icon-192.png', './icons/icon-512.png', './icons/icon.svg', './icons/maskable-512.png', './icons/maskable.svg', './fonts/outfit-latin-ext-wght-normal.woff2', './fonts/outfit-latin-wght-normal.woff2', './fonts/plexmono-400.woff2', './fonts/plexmono-500.woff2'];
 
 // Fetch past the browser's own cache, so one version never mixes with files from another.
