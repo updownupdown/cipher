@@ -17,6 +17,18 @@ const REPORTS = [
   ['WETTER DEUTSCHE BUCHT FROST SICHT GUT', 'Weather, German Bight: frost, good visibility.'],
   ['WETTERBERICHT NARVIK SCHNEEFALL TEMPERATUR MINUS ACHT', 'Weather report, Narvik: snowfall, temperature minus eight.'],
   ['WETTER BISKAYA WIND WEST FUENF SEEGANG HOCH', 'Weather, Bay of Biscay: wind west, force five, heavy sea.'],
+  ['WETTERBERICHT ENGLAND REGEN WIND WEST VIER', 'Weather report, England: rain, wind west, force four.'],
+  ['WETTER NORDSEE STURM AUS NORDWEST SICHT SCHLECHT', 'Weather, North Sea: storm from the northwest, poor visibility.'],
+  ['WETTERVORHERSAGE DAENEMARK NEBEL AM MORGEN', 'Weather forecast, Denmark: fog in the morning.'],
+  ['WETTER OSTSEE EIS AN DER KUESTE', 'Weather, Baltic: ice along the coast.'],
+  ['WETTERLAGE ATLANTIK WOLKEN WIND SUED FUENF', 'Weather situation, Atlantic: cloud, wind south, force five.'],
+  ['WETTERBERICHT PARIS KLAR UND KALT WIND NORD ZWEI', 'Weather report, Paris: clear and cold, wind north, force two.'],
+  ['WETTER GIBRALTAR HEITER SEEGANG RUHIG', 'Weather, Gibraltar: fair, calm sea.'],
+  ['WETTERVORHERSAGE SCHOTTLAND SCHNEE AM ABEND', 'Weather forecast, Scotland: snow in the evening.'],
+  ['WETTERLAGE NORWEGEN FROST WIND OST SECHS', 'Weather situation, Norway: frost, wind east, force six.'],
+  ['WETTER HOLLAND LEICHTER NEBEL KEIN REGEN', 'Weather, Holland: light fog, no rain.'],
+  ['WETTERBERICHT KRETA SONNIG UND HEISS WIND SUED EINS', 'Weather report, Crete: sunny and hot, wind south, force one.'],
+  ['WETTER KANAL WOLKEN TIEF SICHT EINE SEEMEILE', 'Weather, the Channel: low cloud, visibility one nautical mile.'],
 ];
 const CRIB = 'WETTER';
 const ORDERS = [['I', 'II', 'III'], ['I', 'III', 'II'], ['II', 'I', 'III'], ['II', 'III', 'I'], ['III', 'I', 'II'], ['III', 'II', 'I']];

@@ -101,7 +101,7 @@ export function coach(steps) {
 
 /** Bars for letter counts. items: [{ label, value, tone }], tones: '', 'on', 'set', 'ref'. */
 export function bars(items, { height = 64, ref = null, labels = true, onPick } = {}) {
-  const max = Math.max(1, ...items.map((x) => x.value), ...(ref ? ref.map((x) => x.value) : []));
+  const max = Math.max(...items.map((x) => x.value), ...(ref ? ref.map((x) => x.value) : [])) || 1; // values may be counts or fractions
   const el = h('div.bars', { style: { height: `${height + (labels ? 32 : 0)}px` } });
   items.forEach((x, i) => {
     const col = h(onPick ? 'button.bar-col' : 'div.bar-col', onPick ? { type: 'button', onclick: () => onPick(x, i), 'aria-label': `${x.label}: ${x.value}` } : null);
@@ -195,6 +195,20 @@ export function sparks(anchor) {
   }
   document.body.append(layer);
   setTimeout(() => layer.remove(), 1100);
+}
+
+/** One question. Calls done(right) once it's answered; the explanation stays on screen. */
+export function question(item, done) {
+  const opts = item.o.map((t, i) => ({ t, right: i === 0 })).sort(() => Math.random() - 0.5);
+  const why = h('p.q-why', { 'aria-live': 'polite' });
+  const btns = opts.map((o) => h('button.btn.q-opt', { type: 'button', onclick: () => {
+    btns.forEach((b, i) => { b.disabled = true; if (opts[i].right) b.classList.add('right'); });
+    if (!o.right) btns[opts.indexOf(o)].classList.add('miss');
+    haptic(o.right ? 12 : 25); sfx(o.right ? 'right' : 'wrong');
+    why.append(h('b', o.right ? 'Right. ' : 'Not quite. '), item.why);
+    done(o.right);
+  } }, o.t));
+  return h('div.q', h('p.q-text', item.q), h('div.q-opts', ...btns), why);
 }
 
 export { clear };

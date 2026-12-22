@@ -46,6 +46,26 @@ export const PASSAGES = [
   { id: 'poe-telltale', by: 'Edgar Allan Poe', work: 'The Tell-Tale Heart', year: 1843, text: 'True! nervous, very, very dreadfully nervous I had been and am; but why will you say that I am mad?' },
   { id: 'carroll-king', by: 'Lewis Carroll', work: "Alice's Adventures in Wonderland", year: 1865, text: 'Begin at the beginning, the King said, very gravely, and go on till you come to the end: then stop.' },
   { id: 'wilde-truth', by: 'Oscar Wilde', work: 'The Importance of Being Earnest', year: 1895, text: 'The truth is rarely pure and never simple.' },
+  { id: "wells-time", by: "H. G. Wells", work: "The Time Machine", year: 1895, text: "The Time Traveller (for so it will be convenient to speak of him) was expounding a recondite matter to us. His grey eyes shone and twinkled, and his usually pale face was flushed and animated." },
+  { id: "wells-invisible", by: "H. G. Wells", work: "The Invisible Man", year: 1897, text: "The stranger came early in February, one wintry day, through a biting wind and a driving snow, the last snowfall of the year, over the down, walking from Bramblehurst railway station, and carrying a little black portmanteau in his thickly gloved hand." },
+  { id: "barrie-peter", by: "J. M. Barrie", work: "Peter and Wendy", year: 1911, text: "All children, except one, grow up. They soon know that they will grow up, and the way Wendy knew was this. One day when she was two years old she was playing in a garden, and she plucked another flower and ran with it to her mother." },
+  { id: "baum-oz", by: "L. Frank Baum", work: "The Wonderful Wizard of Oz", year: 1900, text: "Dorothy lived in the midst of the great Kansas prairies, with Uncle Henry, who was a farmer, and Aunt Em, who was the farmer's wife. Their house was small, for the lumber to build it had to be carried by wagon many miles." },
+  { id: "london-wild", by: "Jack London", work: "The Call of the Wild", year: 1903, text: "Buck did not read the newspapers, or he would have known that trouble was brewing, not alone for himself, but for every tide-water dog, strong of muscle and with warm, long hair, from Puget Sound to San Diego." },
+  { id: "london-fang", by: "Jack London", work: "White Fang", year: 1906, text: "Dark spruce forest frowned on either side the frozen waterway. The trees had been stripped by a recent wind of their white covering of frost, and they seemed to lean towards each other, black and ominous, in the fading light." },
+  { id: "conrad-darkness", by: "Joseph Conrad", work: "Heart of Darkness", year: 1899, text: "The Nellie, a cruising yawl, swung to her anchor without a flutter of the sails, and was at rest. The flood had made, the wind was nearly calm, and being bound down the river, the only thing for it was to come to and wait for the turn of the tide." },
+  { id: "burnett-garden", by: "Frances Hodgson Burnett", work: "The Secret Garden", year: 1911, text: "When Mary Lennox was sent to Misselthwaite Manor to live with her uncle everybody said she was the most disagreeable-looking child ever seen. It was true, too." },
+  { id: "bronte-heights", by: "Emily Brontë", work: "Wuthering Heights", year: 1847, text: "I have just returned from a visit to my landlord, the solitary neighbour that I shall be troubled with. This is certainly a beautiful country!" },
+  { id: "wilde-dorian", by: "Oscar Wilde", work: "The Picture of Dorian Gray", year: 1891, text: "The studio was filled with the rich odour of roses, and when the light summer wind stirred amidst the trees of the garden, there came through the open door the heavy scent of the lilac, or the more delicate perfume of the pink-flowering thorn." },
+  { id: "grahame-boats", by: "Kenneth Grahame", work: "The Wind in the Willows", year: 1908, text: "Believe me, my young friend, there is nothing, absolute nothing, half so much worth doing as simply messing about in boats." },
+  { id: "carroll-queen", by: "Lewis Carroll", work: "Through the Looking-Glass", year: 1871, text: "Now, here, you see, it takes all the running you can do, to keep in the same place. If you want to get somewhere else, you must run at least twice as fast as that!" },
+  { id: "paine-crisis", by: "Thomas Paine", work: "The American Crisis", year: 1776, text: "These are the times that try men's souls. The summer soldier and the sunshine patriot will, in this crisis, shrink from the service of their country; but he that stands by it now, deserves the love and thanks of man and woman." },
+  { id: "stoker-dracula", by: "Bram Stoker", work: "Dracula", year: 1897, text: "Welcome to my house. Come freely. Go safely; and leave something of the happiness you bring!" },
+  { id: "doyle-tangled", by: "Arthur Conan Doyle", work: "A Study in Scarlet", year: 1887, text: "There's the scarlet thread of murder running through the colourless skein of life, and our duty is to unravel it, and isolate it, and expose every inch of it." },
+  { id: "twain-saturday", by: "Mark Twain", work: "The Adventures of Tom Sawyer", year: 1876, text: "Saturday morning was come, and all the summer world was bright and fresh, and brimming with life. There was a song in every heart; and if the heart was young the music issued at the lips." },
+  { id: "alcott-women", by: "Louisa May Alcott", work: "Little Women", year: 1868, text: "Christmas won't be Christmas without any presents, grumbled Jo, lying on the rug. It's so dreadful to be poor! sighed Meg, looking down at her old dress." },
+  { id: "swift-gulliver", by: "Jonathan Swift", work: "Gulliver's Travels", year: 1726, text: "My father had a small estate in Nottinghamshire: I was the third of five sons. He sent me to Emanuel College in Cambridge at fourteen years old, where I resided three years, and applied myself close to my studies." },
+  { id: "defoe-crusoe", by: "Daniel Defoe", work: "Robinson Crusoe", year: 1719, text: "It happened one day, about noon, going towards my boat, I was exceedingly surprised with the print of a man's naked foot on the shore, which was very plain to be seen on the sand." },
+  { id: "carroll-mad", by: "Lewis Carroll", work: "Alice's Adventures in Wonderland", year: 1865, text: "But I don't want to go among mad people, Alice remarked. Oh, you can't help that, said the Cat: we're all mad here. I'm mad. You're mad." },
 ];
 export const passageById = Object.fromEntries(PASSAGES.map((p) => [p.id, p]));
 
@@ -105,6 +125,16 @@ const ERAS = {
       '{unit} will {act} {place} {when}', 'enemy battery at {place}; shell it {when}', 'send {what} to {place} {when}',
       '{unit} to {act} {when}; hold {place} at all costs', 'gas reported at {place}; {unit} {act} {when}', 'no {what} left at {place}; send more {when}',
     ],
+  },
+  network: {
+    label: 'An invented message from the early days of computer networks',
+    slots: {
+      who: ['the lab', 'the night operator', 'Stanford', 'the professor', 'my office', 'the other terminal'],
+      what: ['the new program', 'the budget', 'the tape', 'the test results', 'the key', 'the list of names'],
+      when: ['after midnight', 'before the demo', 'on Monday', 'when the line is free', 'by noon'],
+      act: ['change your password', 'log off now', 'trust no one on this line', 'send the file again', 'print nothing', 'call me first'],
+    },
+    forms: ['send {what} to {who} {when}', '{who} has {what}; {act}', '{act} {when}', 'do not mail {what} to {who}', '{who} will move {what} {when}'],
   },
   coldwar: {
     label: 'An invented intercept in the style of the 1940s',

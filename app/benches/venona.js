@@ -103,7 +103,7 @@ export function mount(root, pz, api, saved) {
 
   function renderCables() {
     const imp = implied();
-    const per = 12;
+    const per = 10;
     const blocks = [];
     for (let s = 0; s < pz.n; s += per) {
       const lineA = h('div.cline'), lineB = h('div.cline');
