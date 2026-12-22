@@ -78,6 +78,17 @@ export const TRY = {
       q: { q: 'Someone sent the letter E nine times. How long is their keyword?', o: ['3 letters', '2 letters', '9 letters'], why: 'The pattern comes round every three letters, because the key does. That repeat is what Kasiski looked for.' },
     };
   },
+  greatcipher() {
+    const T = { the: 124, king: 310, en: 22, e: 125, my: 46, be: 88, trays: 402, us: 17, fears: 251 };
+    let msg = ['the', 'king', 'fears', 'the', 'en', 'e', 'my'];
+    const [out, go] = live(() => [row('You write', h('p.try-lead', msg.join(' · ') || '…')), row('You send', h('span.try-groups', ...msg.map((s) => h('span', T[s]))))]);
+    return {
+      lead: 'Break the words into syllables and send a number for each.',
+      el: h('div.stack-sm', h('div.chips', ...Object.keys(T).map((s) => h('button.chip.sm', { type: 'button', onclick: () => { msg = [...msg, s].slice(-10); haptic(); sfx('key'); go(); } }, s))), out, h('button.link-btn', { type: 'button', onclick: () => { msg = []; go(); } }, 'Start again')),
+      show: h('span.try-groups', ...[71, 124, 22, 125, 46, 208, 93, 124, 22, 125, 46].map((n, i) => h('span', { class: (i > 0 && i < 5) || i > 6 ? 'hot' : '' }, n))),
+      q: { q: 'Forget the table. In a general’s letter, the same four numbers keep coming up. Which phrase of four syllables is the likeliest?', o: ['the enemy', 'the king', 'tomorrow'], why: 'The-en-e-my has four syllables, and generals write about little else. That guess opened the whole cipher.' },
+    };
+  },
   playfair() {
     const sq = playfairSquare('ROYAL NEW ZEALAND NAVY');
     let sel = ['R', 'D'];

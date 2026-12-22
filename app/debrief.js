@@ -25,6 +25,11 @@ export const DEBRIEF = {
     { q: 'Once you know the key length, what is each column?', o: ['A plain Caesar shift', 'A transposition', 'Random letters'], why: 'Every letter in a column was shifted by the same key letter, so counting works again.' },
     { q: 'Why do letter counts look flat in a Vigenère message?', o: ['One plain letter becomes several cipher letters', 'The commonest letters are removed', 'The message is written backwards'], why: 'An E can turn into a different letter at each key position, so its tall bar is shared out.' },
   ],
+  greatcipher: [
+    { q: 'What did each number in the Great Cipher usually stand for?', o: ['A syllable', 'A letter', 'A whole word'], why: 'There were 587 numbers: too many for letters, too few for a dictionary. About right for syllables.' },
+    { q: 'How did Bazeries get his first way in?', o: ['He guessed that a repeated run meant “the enemies”', 'He found the codebook in an archive', 'He counted single letters'], why: 'Guessing a phrase the writer must have used is called a crib. Bletchley Park used the same idea on Enigma.' },
+    { q: 'What was a trap number for?', o: ['To make a codebreaker misread what came before', 'To mark the end of the letter', 'To name the sender'], why: 'It told the real reader to ignore the number before it. Anyone else would try to make sense of a stray syllable.' },
+  ],
   playfair: [
     { q: 'What does Playfair encipher at a time?', o: ['Pairs of letters', 'Single letters', 'Whole words'], why: 'There are only 26 letters but hundreds of pairs, so counts are far thinner and harder to use.' },
     { q: 'Two plain letters sit at opposite corners of a rectangle. What replaces each?', o: ['The corner in its own row', 'The letter below it', 'The letter to its right'], why: 'Each letter keeps its row and takes the other’s column. The row and column rules cover the other cases.' },
@@ -57,10 +62,10 @@ export const DEBRIEF = {
   ],
 };
 
-/** Ranks, by seals earned out of 66. */
+/** Ranks, by seals earned out of 72. */
 export const RANKS = [
   [0, 'Recruit'], [1, 'Junior clerk'], [4, 'Cipher clerk'], [9, 'Decipherer'], [16, 'Cryptanalyst'],
-  [26, 'Senior cryptanalyst'], [38, 'Head of section'], [50, 'Chief codebreaker'], [66, 'Master of the Black Chamber'],
+  [26, 'Senior cryptanalyst'], [38, 'Head of section'], [50, 'Chief codebreaker'], [72, 'Master of the Black Chamber'],
 ];
 export function rankFor(seals) {
   let i = 0;

@@ -34,6 +34,9 @@ export function makeCase(rng) {
   return { ...build(rng, { id: 'radiogram', text, by: 'German army radio message, broken by Georges Painvin', work: 'The Radiogram of Victory, in English', year: 1918 }, 'GOLD', text), grade: 0 };
 }
 
+/** For stories that supply their own text and key. */
+export { build as custom };
+
 export const coachSteps = [
   { text: 'The columns arrived in keyword order, not the order they were written. Tap one column, then another, to swap them.', until: 'swap' },
   { text: 'Read across the rows: every two letters make one plain letter through the checkerboard. Look for a pair order that gives English.', until: 'swap2' },

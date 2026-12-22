@@ -11,6 +11,7 @@ export const EMBLEM = {
   zimmermann: S('<rect x="5" y="9" width="38" height="30" rx="2.5"/><path d="M5 12l19 13 19-13" opacity=".45"/><path d="M11 31h6M20 31h6M29 31h6M11 35h6M20 35h6" stroke-width="2"/>'),
   adfgvx: S('<rect x="7" y="6" width="7" height="36" rx="2"/><rect x="17" y="6" width="7" height="36" rx="2"/><rect x="27" y="10" width="7" height="36" rx="2" transform="translate(0 -4)"/><rect x="37" y="6" width="5" height="36" rx="2" opacity=".5"/><path d="M20 2l10 0M30 2l-3-2" opacity=".6"/>'),
   enigma: S('<circle cx="24" cy="24" r="17"/><circle cx="24" cy="24" r="6"/>' + Array.from({ length: 20 }, (_, i) => { const a = (i / 20) * Math.PI * 2; return `<path d="M${(24 + Math.cos(a) * 17).toFixed(1)} ${(24 + Math.sin(a) * 17).toFixed(1)}L${(24 + Math.cos(a) * 20).toFixed(1)} ${(24 + Math.sin(a) * 20).toFixed(1)}"/>`; }).join('') + '<path d="M24 18v-6M24 36v-6" opacity=".5"/>'),
+  greatcipher: S('<path d="M9 34l-2-18 9 7 8-13 8 13 9-7-2 18z"/><path d="M9 39h30"/><circle cx="24" cy="27" r="2.6"/><path d="M15 30h2M31 30h2" opacity=".55"/>'),
   publickey: S('<circle cx="15" cy="17" r="8"/><circle cx="15" cy="17" r="2.4"/><path d="M21 22.500l17 17M32 34l4-4M36.5 38.500l3.5-3.5"/><path d="M30 8h10M35 3v10" opacity=".55"/><path d="M8 36h8M8 41h8" opacity=".55"/>'),
   venona: S('<rect x="5" y="11" width="30" height="10" rx="2"/><rect x="13" y="27" width="30" height="10" rx="2"/><path d="M10 16h2M15 16h2M20 16h2M25 16h2M18 32h2M23 32h2M28 32h2M33 32h2M38 32h2" stroke-width="2.2"/><path d="M24 21v6" stroke-dasharray="2 2"/>'),
 };
