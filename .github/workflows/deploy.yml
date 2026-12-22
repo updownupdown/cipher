@@ -22,6 +22,8 @@ jobs:
       - uses: actions/configure-pages@v5
         with:
           enablement: true
+      - name: Stamp the offline version
+        run: python3 scripts/sw-files.py
       - name: Collect the site
         run: |
           mkdir _site
